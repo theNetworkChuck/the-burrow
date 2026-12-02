@@ -23,7 +23,7 @@ import type { CalendarCountdown } from '../../api.ts';
 import { houseDay } from '../home/header.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
-import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from './countdowns.ts';
+import { comingCountdowns, countdownDate, FLIP_EVERY_MS, FLIP_SHOW_MS, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from './countdowns.ts';
 import './wall-countdowns.css';
 
 export const READY: boolean = true;
@@ -56,19 +56,21 @@ function useNameFit(name: React.RefObject<HTMLElement | null>, text: string) {
 }
 
 /** One countdown on the line, with where it is among several. Pure, so a test and the front page can draw it. */
-export function CountdownView({ countdown, index, count, nameRef, kit }: {
+export function CountdownView({ countdown, index, count, nameRef, kit, showDate = false }: {
   countdown: CalendarCountdown;
   index: number;
   count: number;
   nameRef?: React.Ref<HTMLElement>;
   kit?: KitLists;
+  /** True while the time left has turned over to show the day it counts to. */
+  showDate?: boolean;
 }) {
   const where = count > 1 ? `, ${ofWords(index, count)}` : '';
   return (
     <p className="wall-countdown" data-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}${where}`}>
       <span className="wall-countdown-mark" aria-hidden="true"><KitPicture place="mark" name="countdown" on="card" size={LINE_PX.mark} kit={kit} /></span>
       <b ref={nameRef} className="wall-countdown-name" aria-hidden="true">{countdown.label} ·</b>
-      <strong className="wall-countdown-left" aria-hidden="true">{countdown.words}</strong>
+      <strong className="wall-countdown-left" aria-hidden="true">{showDate ? countdownDate(countdown.date) : countdown.words}</strong>
       {count > MAX_DOTS ? (
         <span className="wall-countdown-of" aria-hidden="true">{ofWords(index, count)}</span>
       ) : count > 1 ? (
@@ -104,6 +106,17 @@ export function CountdownLine({ countdowns, now, kit }: CountdownLineProps) {
     // `ids` names the list; the turn reads the list as last drawn.
   }, [ids]);
 
+  // Every FLIP_EVERY_MS the time left turns over to the day itself ("Fri, Dec 18") for FLIP_SHOW_MS.
+  const [showDate, setShowDate] = useState(false);
+  useEffect(() => {
+    let back = 0;
+    const every = setInterval(() => {
+      setShowDate(true);
+      back = window.setTimeout(() => setShowDate(false), FLIP_SHOW_MS);
+    }, FLIP_EVERY_MS);
+    return () => { clearInterval(every); window.clearTimeout(back); };
+  }, []);
+
   if (!shown) return null;
-  return <CountdownView countdown={shown} index={index} count={list.length} nameRef={ref} kit={kit} />;
+  return <CountdownView countdown={shown} index={index} count={list.length} nameRef={ref} kit={kit} showDate={showDate} />;
 }

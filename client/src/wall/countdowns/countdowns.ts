@@ -62,3 +62,13 @@ export function turn(list: readonly CalendarCountdown[], shownId: string | null)
 export function ofWords(index: number, count: number): string {
   return `${index + 1} of ${count}`;
 }
+
+/** How often the time left turns over to show the day itself, and for how long it stays (CountdownLine). */
+export const FLIP_EVERY_MS = 20_000;
+export const FLIP_SHOW_MS = 5_000;
+
+const FLIP_DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+/** The day a countdown counts to, as the flip shows it: "Fri, Dec 18" for 2026-12-18. */
+export function countdownDate(day: string): string {
+  return FLIP_DATE.format(new Date(`${day}T12:00:00Z`));
+}

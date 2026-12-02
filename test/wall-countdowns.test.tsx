@@ -14,7 +14,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CalendarCountdown } from '../client/src/api.ts';
 import { CountdownLine, CountdownView, READY } from '../client/src/wall/countdowns/CountdownLine.tsx';
-import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from '../client/src/wall/countdowns/countdowns.ts';
+import { comingCountdowns, FLIP_EVERY_MS, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from '../client/src/wall/countdowns/countdowns.ts';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
@@ -80,10 +80,15 @@ describe('the words (ISC-37)', () => {
     expect(shownIndex(LIST.slice(1), 'c1')).toBe(0);
   });
 
-  test('mounted: a tick shows the next, and one countdown alone starts no timer', () => {
+  test('mounted: a tick shows the next, and one countdown alone starts no turn', () => {
     const ticks: Array<() => void> = [];
     const saved = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval };
-    (globalThis as any).setInterval = (fn: () => void, ms: number) => { expect(ms).toBe(TURN_EVERY_MS); ticks.push(fn); return ticks.length; };
+    // The line also starts its date flip (FLIP_EVERY_MS); only the turn's ticks are counted here.
+    (globalThis as any).setInterval = (fn: () => void, ms: number) => {
+      expect([TURN_EVERY_MS, FLIP_EVERY_MS]).toContain(ms);
+      if (ms === TURN_EVERY_MS) ticks.push(fn);
+      return ticks.length;
+    };
     (globalThis as any).clearInterval = () => {};
     try {
       const ui = mount(() => CountdownLine({ countdowns: LIST, now: AT }));
