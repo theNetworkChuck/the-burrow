@@ -561,8 +561,9 @@ describe('ISC-2 behind FAMILY: whole rows, the rest counted in words or paged', 
   test('on the wall the board counts what it hides; on phones and desks the board is as it was', () => {
     const wall = renderToStaticMarkup(createElement(TasksWall, { initial: BOARD, hosted: true }));
     expect(wall).toMatch(/aria-label="Tasks board" data-wall-fit=""/);
-    // Before a measure has run, nothing is hidden yet: the button reads as it always has.
-    expect(wall).toContain('Tap my face to open ›');
+    // Before a measure has run, nothing is hidden yet. On the wall a child's column header is her button,
+    // so the foot line comes only with hidden rows.
+    expect(wall).not.toContain('Tap my face to open ›');
     const desk = renderToStaticMarkup(createElement(TasksWall, { initial: BOARD }));
     expect(desk).not.toContain('data-wall-fit');
     expect(desk).toMatch(/class="tasks-board-items" tabindex="0"/);

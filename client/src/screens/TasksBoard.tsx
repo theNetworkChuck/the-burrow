@@ -1,8 +1,9 @@
-import { useRef } from 'react';
-import type { TasksBoard } from '../api.ts';
+import { useEffect, useRef, useState } from 'react';
+import type { TaskPart, TasksBoard } from '../api.ts';
 import { moreWords, useFitRows, type FitSelectors } from '../wall/views/fit-rows.ts';
-import { TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, type TaskPerson } from '../tasks-client.ts';
+import { TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, wallListPages, type TaskPerson, type WallListPage } from '../tasks-client.ts';
 import { TaskPersonMark, TaskPictureMark } from './TaskMarks.tsx';
+import { PartPicture } from './TasksWallList.tsx';
 type BoardItem=TasksBoard['lists'][number]['items'][number];
 type BoardPerson=TasksBoard['lists'][number];
 type BoardActions={onFace:(person:TaskPerson)=>void;onParent:(person:TaskPerson)=>void};
@@ -29,6 +30,56 @@ function BoardCard({person,board,onFace,fit=false}:{person:BoardPerson;board:Tas
     </div><button className="btn btn-quiet tasks-tap" onClick={()=>onFace(person)}>{hiddenRows?`${moreWords(hiddenRows-hiddenDone,hiddenDone)} · tap my face ›`:more?'More below · tap my face ›':'Tap my face to open ›'}</button>
   </article>;
 }
+/** How long a part of the day tapped in a FAMILY column stays shown before the column goes back to now. */
+export const BOARD_PART_HOLD_MS = 30_000;
+/** The part a column was turned to, for BOARD_PART_HOLD_MS after the last tap (each tap starts the time again); null is now. */
+function useHeldPart(): [TaskPart | null, (part: TaskPart) => void] {
+  const [held, setHeld] = useState<{ part: TaskPart; at: number } | null>(null);
+  useEffect(() => {
+    if (!held) return;
+    const timer = window.setTimeout(() => setHeld(null), BOARD_PART_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [held]);
+  return [held?.part ?? null, (part) => setHeld({ part, at: Date.now() })];
+}
+/** A part of the day in words, for a reader: the round buttons themselves are pictures. */
+const partWords = (part: TaskPart) => (part === 'anytime' ? 'Any time' : TASK_PART_LABEL[part]);
+/**
+ * The round part-of-day buttons over a column, one per part she has tasks in: the part's picture, pressed while
+ * it is the part shown, with a small tick once that part is all done. The part's name is said only to a reader.
+ */
+export function PartButtons<T extends { part: TaskPart; done: boolean }>({ pages, shown, onPick }: { pages: WallListPage<T>[]; shown: TaskPart | null; onPick: (part: TaskPart) => void }) {
+  return <div className="tasks-part-btns" role="group" aria-label="Parts of the day">
+    {pages.map((page) => {
+      const all = page.done === page.total;
+      return <button key={page.part} type="button" className="btn btn-quiet tasks-part-btn" data-part={page.part} aria-pressed={page.part === shown}
+        aria-label={`${partWords(page.part)}${page.when === 'now' ? ', now' : ''}${all ? ', all done' : ''}`} onClick={() => onPick(page.part)}>
+        <PartPicture part={page.part} size={64}/>{all ? <i className="tasks-part-tick" aria-hidden="true"/> : null}
+      </button>;
+    })}
+  </div>;
+}
+/**
+ * A child's column on the wall's FAMILY board shows her routine for now, as her open list does (wallListPages):
+ * the part of the day that is now with her any-time tasks, else the next part with something to do. The round
+ * buttons turn the column to another part for half a minute. A ticked task keeps its place in the column.
+ */
+function WallColumn({person,board,onFace}:{person:BoardPerson;board:TasksBoard;onFace:BoardActions['onFace']}) {
+  const items=useRef<HTMLDivElement>(null);
+  const {first,pages}=wallListPages({current_part:board.current_part,items:person.items});
+  const [held,hold]=useHeldPart();
+  const page=pages.find(each=>each.part===held)??pages.find(each=>each.part===first)??null;
+  const {hiddenRows,hiddenDone,more}=useFitRows(items,BOARD_FIT,true);
+  const left=person.items.filter(item=>!item.done).length;
+  return <article className="card tasks-board-card" data-routine={page?.part}>
+    <button className="btn btn-quiet tasks-who" aria-label={`Open ${person.name}’s list with a PIN`} onClick={()=>onFace(person)}><TaskPersonMark id={person.id} name={person.name} size={56}/><span>{person.name}</span><span className="tasks-own-count"><b>{left} left</b><small>of {person.items.length} today</small></span></button>
+    {pages.length?<PartButtons pages={pages} shown={page?.part??null} onPick={hold}/>:null}
+    <div className="tasks-board-items" ref={items} aria-label={`${person.name}’s tasks${page?`, ${partWords(page.part).toLowerCase()}`:''}`}>
+      {page?page.items.map(item=><BoardRow key={taskKey(item)} item={item}/>):<p className="tasks-meta">Nothing on your list today.</p>}
+    </div>
+    {hiddenRows||more?<button className="btn btn-quiet tasks-tap" onClick={()=>onFace(person)}>{hiddenRows?`${moreWords(hiddenRows-hiddenDone,hiddenDone)} · tap my face ›`:'More below · tap my face ›'}</button>:null}
+  </article>;
+}
 function BoardSummary({board,onFace}:{board:TasksBoard;onFace:BoardActions['onFace']}) {
   return <section className="tasks-summary" aria-label="Tasks summary"><header className="tasks-bar"><h2 className="page-title">Tasks</h2><a className="btn tasks-ground-button" href="/panel/tasks">Open board ›</a></header><div className="tasks-summary-grid">
     {board.lists.map(person=>{const open=taskPartGroups(person.items.filter(item=>!item.done),board.current_part).flatMap(group=>group.items);return <button key={person.id} className="card btn btn-quiet tasks-summary-person" onClick={()=>onFace(person)}><TaskPersonMark id={person.id} name={person.name} size={48}/><span className="tasks-summary-copy"><span className="tasks-summary-name">{person.name}<b>{open.length} left</b></span><span className="tasks-summary-next">{open[0]?<><TaskPictureMark picture={open[0].picture} name={open[0].name} size={32}/>{open[0].name}</>:'All done today'}</span></span></button>;})}
@@ -38,7 +89,7 @@ function BoardSummary({board,onFace}:{board:TasksBoard;onFace:BoardActions['onFa
 export function TasksBoardView({board,compact=false,clock,onFace,onParent,fit=false}:{board:TasksBoard;compact?:boolean;clock?:string;fit?:boolean}&BoardActions) {
   if(compact)return <BoardSummary board={board} onFace={onFace}/>;
   return <section className="tasks-board" aria-label="Tasks board" data-wall-fit={fit?'':undefined}><header className="tasks-bar"><h2 className="page-title">The Burrow</h2><span className="tasks-sub">{taskDayLabel(board.day)}</span><div className="tasks-now"><span className="chip">{TASK_PART_LABEL[board.current_part]} · now</span>{clock?<time>{clock}</time>:null}</div></header>
-    <div className="tasks-board-grid">{board.lists.map(person=><BoardCard key={person.id} person={person} board={board} onFace={onFace} fit={fit}/>)}{board.lists.length?null:<p className="tasks-sub">No task lists today.</p>}</div>
+    <div className="tasks-board-grid">{board.lists.map(person=>fit?<WallColumn key={person.id} person={person} board={board} onFace={onFace}/>:<BoardCard key={person.id} person={person} board={board} onFace={onFace} fit={fit}/>)}{board.lists.length?null:<p className="tasks-sub">No task lists today.</p>}</div>
     <footer className="tasks-board-foot"><p>Tap your face, then your PIN, to tick your list.</p><span className="tasks-key"><span><span className="tasks-box" aria-hidden="true"/>to do</span><span><span className="tasks-box" data-tick="" aria-hidden="true"/>done</span><span><span className="tasks-flame" aria-hidden="true">streak</span>habit, streak alive</span></span><div className="tasks-parents"><span className="label">Parent</span>{[{id:'mum',name:'Mommy',glyph:'M'},{id:'dad',name:'Daddy',glyph:'D'}].map(person=><button key={person.id} className="btn tasks-ground-button" aria-label={`Open with ${person.name}’s PIN`} onClick={()=>onParent(person)}><span aria-hidden="true">{person.name[0]}</span></button>)}</div></footer>
   </section>;
 }

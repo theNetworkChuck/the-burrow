@@ -139,7 +139,9 @@ export function taskPays(item: TaskItem): number | null {
 }
 
 /** One part of the day on her open list at the wall (wall beats ISC-73), and how it stands. */
-export type WallListPage = { part: TaskPart; items: TaskItem[]; done: number; total: number; when: 'now' | 'earlier' | 'later' };
+export type WallListPage<T extends PagedItem = TaskItem> = { part: TaskPart; items: T[]; done: number; total: number; when: 'now' | 'earlier' | 'later' };
+/** What paging by part of the day reads from an item: her own list's items, and the board's (which carry `flame`, not `streak`). */
+type PagedItem = { part: TaskPart; done: boolean };
 const DAY_PARTS: TaskPart[] = ['morning', 'afternoon', 'evening'];
 /**
  * Her open list at the wall, one part of the day at a time (wall beats F8, ISC-73): the parts that
@@ -147,19 +149,26 @@ const DAY_PARTS: TaskPart[] = ['morning', 'afternoon', 'evening'];
  * the part shown when the list opens: the current part, under its word. Tasks for any time of the day
  * stand on the current part's page, after its own. When the current part holds nothing for her, the
  * list opens on the next part with something still to do, else the first part.
+ * The same pages draw a child's column on the wall's FAMILY board, so the wall shows her routine for now
+ * wherever she looks.
  */
-export function wallListPages(today: Pick<TasksToday, 'current_part' | 'items'>): { first: TaskPart | null; pages: WallListPage[] } {
+export function wallListPages<T extends PagedItem>(today: { current_part: TaskPart; items: readonly T[] }): { first: TaskPart | null; pages: WallListPage<T>[] } {
   const now = DAY_PARTS.indexOf(today.current_part);
   const anytime = today.items.filter((item) => item.part === 'anytime');
-  const pages: WallListPage[] = [];
+  const pages: WallListPage<T>[] = [];
   for (const [i, part] of DAY_PARTS.entries()) {
     const items = [...today.items.filter((item) => item.part === part), ...(i === now ? anytime : [])];
     if (!items.length) continue;
     pages.push({ part, items, done: items.filter((item) => item.done).length, total: items.length, when: i === now ? 'now' : i < now ? 'earlier' : 'later' });
   }
   // Outside the three parts (no current part), any-time tasks are a page of their own, shown first.
-  if (now < 0 && anytime.length) pages.unshift({ part: 'anytime', items: anytime, done: anytime.filter((item) => item.done).length, total: anytime.length, when: 'now' });
+  if (now < 0 && anytime.length) pages.unshift({ part: 'anytime', items: [...anytime], done: anytime.filter((item) => item.done).length, total: anytime.length, when: 'now' });
   const current = pages.find((page) => page.when === 'now');
   const next = pages.find((page) => page.when === 'later' && page.done < page.total);
   return { first: (current ?? next ?? pages[0])?.part ?? null, pages };
+}
+/** The page `wallListPages` opens on, or null when she has nothing today. */
+export function wallListFirst<T extends PagedItem>(today: { current_part: TaskPart; items: readonly T[] }): WallListPage<T> | null {
+  const { first, pages } = wallListPages(today);
+  return pages.find((page) => page.part === first) ?? null;
 }

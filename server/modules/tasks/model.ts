@@ -301,6 +301,8 @@ export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(),
       return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', repeat: ruleWords(version.rule), href: undefined as string | undefined, ...pays };
     });
   }), ...providedItems(db, user, day, at, board).map(item => ({ ...item, ...(board ? {} : { pays: null }) }))].sort((a, b) => board
-    ? Number(b.part === current) - Number(a.part === current) || Number(a.done) - Number(b.done)
+    // On the login-free board a ticked task keeps its place (FAMILY's columns do not move under a finger);
+    // her own list still puts done ones last.
+    ? Number(b.part === current) - Number(a.part === current)
     : Number(a.done) - Number(b.done) || Number(b.part === current) - Number(a.part === current));
 }

@@ -419,3 +419,15 @@
    the heading and eight faces still make one page of the pane at its floor. */
 .wall-view .wall-pane .bread-panel .bread-face,
 .wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }
+
+/* Each child's column on FAMILY shows her routine for now. Round part-of-day buttons (the part's own picture at
+   64 px in an 84 px circle) turn the column to another part for half a minute; the part shown is pressed (gold
+   ring and fill), and a part all done wears a small tick. */
+.tasks-part-btns { display: flex; flex: none; gap: 14px; }
+.tasks-wall-hosted .tasks-part-btn.btn { position: relative; display: grid; place-items: center; width: 84px; min-width: 84px; height: 84px; min-height: 84px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background-color: var(--surface); }
+.tasks-wall-hosted .tasks-part-btn.btn[aria-pressed='true'] { border: 4px solid var(--gold); background-color: var(--surface-2); }
+.tasks-part-btn .twl-part-pic { pointer-events: none; }
+.tasks-part-btn:not([aria-pressed='true']) .twl-part-pic { opacity: .6; }
+.tasks-part-tick { position: absolute; right: -4px; bottom: -4px; width: 32px; height: 32px; border: 2px solid var(--surface); border-radius: 50%; background-color: var(--accent); }
+.tasks-part-tick::before { content: ""; position: absolute; left: 8px; top: 8px; width: 12px; height: 7px; border: solid var(--surface); border-width: 0 0 3px 3px; transform: rotate(-45deg); }
+.tasks-wall-hosted .tasks-board-card[data-routine] { gap: 16px; }
