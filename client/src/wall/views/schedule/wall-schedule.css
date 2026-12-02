@@ -1,0 +1,49 @@
+/* ═══════════════ THE DAY · Schedule ═══════════════
+   Five cream columns under the door's bar (1832 by 880), one a
+   day, today first and framed in gold with the word TODAY. Each event is a
+   card in its person's colour (--ec, people/colour.ts): a light tint, a solid
+   edge, dark words, the face at its right. The whole family's cards keep the
+   house colour. Tokens only; no colour is animated. Nothing under 20 px. */
+
+.wall-sched { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.wall-sched-day {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px 14px 14px; overflow: clip;
+  border-radius: 12px; background-color: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line-soft), var(--shadow-sm);
+}
+.wall-sched-day.is-today { box-shadow: 0 0 0 4px var(--gold), var(--shadow); }
+.wall-sched-head { flex: none; display: flex; align-items: baseline; gap: 12px; padding: 0 6px 12px; border-bottom: 2px solid var(--surface-3); }
+.wall-sched-head b { font-family: var(--display); font-size: 40px; font-weight: 600; line-height: 1.1; }
+.wall-sched-day.is-today .wall-sched-head b { color: var(--accent-ink); }
+.wall-sched-head span { font-size: 22px; color: var(--ink-2); white-space: nowrap; }
+
+.wall-sched-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; overflow: clip; }
+.wall-sched-card {
+  flex: none; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'time face' 'title face';
+  column-gap: 8px; padding: 10px 10px 10px 18px; border-radius: 10px;
+  background-color: var(--cal-family); color: var(--surface);
+}
+.wall-sched-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; border-radius: 10px 0 0 10px; background-color: var(--on-accent); }
+.wall-sched-card[style*="--ec"] { background-color: color-mix(in srgb, var(--ec) 24%, var(--surface)); color: var(--ink); }
+.wall-sched-card[style*="--ec"]::before { background-color: var(--ec); }
+.wall-sched-card.is-past { opacity: .55; }
+.wall-sched-time { grid-area: time; font-size: 22px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-sched-card[style*="--ec"] .wall-sched-time { color: var(--ink-2); }
+.wall-sched-title {
+  grid-area: title; min-width: 0; font-size: 30px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip;
+}
+.wall-sched-face { grid-area: face; align-self: center; display: flex; }
+.wall-sched-free { padding: 12px 6px; font-size: 26px; font-style: italic; color: var(--ink-2); }
+.wall-sched-more { flex: none; margin: 10px 0 0; padding: 0 6px; font-size: 24px; font-weight: 700; color: var(--accent-ink); }
+.wall-sched-more[hidden] { display: none; }
+.wall-sched-dinner { flex: none; margin-top: 10px; padding: 10px 6px 0; border-top: 2px solid var(--surface-3); font-size: 22px; }
+.wall-sched-dinner:empty { display: none; }
+
+/* THE DAY's bar with a fourth page button (Schedule): the page buttons close up so the four fit
+   beside the door's name, and on the Month page, which also carries Add event and the months,
+   the door's name gives way, as it already does on the Week page. */
+.wall-view-bar:has([data-wall-page="schedule"]) .wall-page-btn { min-width: 200px; }
+.wall-view-bar:has([data-wall-page="schedule"]) .wall-view-pages { gap: 14px; }
+.wall-view-bar.has-extra:has([data-wall-page="schedule"]) .wall-page-btn { min-width: 104px; padding: 0 12px; }
+.wall-view-bar.has-extra:has([data-wall-page="schedule"]):has(.wall-month-nav) .wall-view-name { display: none; }

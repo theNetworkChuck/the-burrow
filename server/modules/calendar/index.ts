@@ -185,7 +185,14 @@ function panelFor(ctx: ViewCtx) {
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
+    ['schedule', SCHEDULE_LANE, () => (wallScheduleOn() ? true : undefined)],
   ]);
+}
+
+/** THE DAY's Schedule page on the wall is opt-in: the panel carries `schedule: true` only while it is on. */
+const SCHEDULE_LANE = { READY: true } as const;
+export function wallScheduleOn(): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(process.env.BURROW_WALL_SCHEDULE?.trim().toLowerCase() ?? '');
 }
 
 /**

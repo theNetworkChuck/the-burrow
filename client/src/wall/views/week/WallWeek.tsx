@@ -18,7 +18,8 @@ import type { WallPanel } from '../../contract.ts';
 import { DayDinner } from '../../dinner/DayDinner.tsx';
 import { EventRings } from '../../people/EventRings.tsx';
 import { FamilyRing } from '../../people/FaceRing.tsx';
-import { useWallPeople } from '../../people/faces.tsx';
+import { facesChosen, useWallPeople } from '../../people/faces.tsx';
+import { colourStyle, eventColour, shortTitle } from '../../people/colour.ts';
 import { eventFaces, type EventFaces } from '../../people/match.ts';
 import { PeopleRow } from '../../people/PeopleRow.tsx';
 import { PersonMark } from '../../people/PersonMark.tsx';
@@ -164,17 +165,24 @@ function Check() {
   return <svg className="wall-week-ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M10 25l9 9 19-20" /></svg>;
 }
 
+/** An event's title, less the "Name:" its faces and colour already say once faces are on. */
+function useShortTitle(title: string): string {
+  const people = useWallPeople();
+  return facesChosen(people) ? shortTitle(title, people) : title;
+}
+
 function BlockWords({ part, half, mark }: { part: WeekPart; half: boolean; mark: string }) {
   const work = part.work ? <WorkCase label={`${mark} work`} /> : null;
+  const title = useShortTitle(part.event.title);
   return half ? (
     <>
       <span className="wall-week-bh"><time>{shortClock(part.start)}</time><EventRings faces={part.faces} size="tiny" /></span>
-      <b className="wall-week-bt">{work}{part.event.title}</b>
+      <b className="wall-week-bt">{work}{title}</b>
     </>
   ) : (
     <>
       <span className="wall-week-bh"><time>{rangeClock(part.start, part.end)}</time>{work}<EventRings faces={part.faces} size="tiny" /></span>
-      <b className="wall-week-bt">{part.event.title}</b>
+      <b className="wall-week-bt">{title}</b>
     </>
   );
 }
@@ -206,17 +214,19 @@ function Bar({ bar, geo, onOpen }: { bar: WeekBar; geo: WeekGeometry; onOpen: (i
   const left = geo.colX(bar.from) + (bar.startsHere ? 6 : 0);
   const right = geo.colX(bar.to) + geo.colW - (bar.endsHere ? 6 : 0);
   const cls = ['wall-week-abar', bar.work ? 'is-work' : '', bar.past ? 'is-past' : '', bar.startsHere ? '' : 'runs-in', bar.endsHere ? '' : 'runs-on', bar.from === bar.to ? 'is-narrow' : ''].filter(Boolean).join(' ');
+  const people = useWallPeople();
+  const title = useShortTitle(bar.title);
   return (
     <button
       type="button"
       className={cls}
       data-week-bar-event={bar.id}
-      style={{ left, top: geo.bandTop + bar.lane * LANE_H, width: right - left }}
+      style={colourStyle(eventColour(bar.faces, people), { left, top: geo.bandTop + bar.lane * LANE_H, width: right - left })}
       aria-label={`${bar.title}${bar.range ? `, ${bar.range}` : ', all day'}`}
       onClick={() => onOpen(bar.id, bar.from)}
     >
       {bar.startsHere ? null : <Arrow way="left" />}
-      <b>{bar.title}</b>
+      <b>{title}</b>
       {bar.range && (bar.startsHere || bar.event.days.length >= LONG_EVENT_DAYS) ? <small>{bar.range}</small> : null}
       <EventRings faces={bar.faces} size="bar" />
       {bar.endsHere ? null : <Arrow way="right" />}
@@ -437,7 +447,7 @@ export function WallWeek({ panel, now, visible }: WallWeekProps) {
             type="button"
             className={cls}
             data-week-event={part.id}
-            style={{ left, top: block.top, width, height: block.height }}
+            style={colourStyle(eventColour(part.faces, people), { left, top: block.top, width, height: block.height })}
             aria-label={`${rangeClock(part.start, part.end)}: ${part.event.title}`}
             onClick={() => setOpen({ kind: 'event', id: part.id, day })}
           >

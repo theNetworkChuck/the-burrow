@@ -314,3 +314,19 @@
 .wall-week-sfoot .wall-day-dinner-mark { width: 48px; height: 48px; }
 .wall-week-sfoot .wall-day-dinner-mark > .wall-kit-picture { width: 48px; height: 48px; }
 .wall-week-sfoot .wall-day-dinner-word { font-size: 24px; }
+
+/* ── each event in its person's colour (people/colour.ts sets --ec) ──
+   A light tint of the person's colour with a keyline in it; the words take the --ink scale.
+   Past events keep their grey; the whole family's keep the house colour. */
+.wall-week-blk[style*="--ec"]:not(.is-past):not(.is-more),
+.wall-week-abar[style*="--ec"]:not(.is-past) {
+  background-color: color-mix(in srgb, var(--ec) 24%, var(--surface));
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ec) 70%, transparent), var(--shadow-sm);
+}
+.wall-week-blk[style*="--ec"]:not(.is-past) time { color: var(--ink-2); }
+.wall-week-blk[style*="--ec"]:not(.is-past) .wall-month-case { stroke: var(--ink-2); }
+.wall-week-blk[style*="--ec"] .wall-week-real { background-color: var(--ec); }
+.wall-week-abar[style*="--ec"]:not(.is-past) { box-shadow: inset 8px 0 0 var(--ec), var(--shadow-sm); padding-left: 16px; }
+.wall-week-abar[style*="--ec"]:not(.is-past) small { color: var(--ink-2); }
+.wall-week-abar[style*="--ec"].is-past { box-shadow: inset 6px 0 0 var(--ec); }

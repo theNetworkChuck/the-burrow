@@ -16,6 +16,7 @@ import { useWallMonth, WallMonth, WallMonthNav } from './WallMonth.tsx';
 import { WallViewBar } from './WallViewBar.tsx';
 import { READY as WEEK_READY, WallWeek, WallWeekNav } from './week/WallWeek.tsx';
 import { AddEventButton, READY as ADD_READY, WallAddEvent } from './add-event/WallAddEvent.tsx';
+import { READY as SCHEDULE_READY, WallSchedule } from './schedule/WallSchedule.tsx';
 import '../wall-month.css';
 
 export const WALL_DAY_PAGES = [
@@ -24,15 +25,22 @@ export const WALL_DAY_PAGES = [
 ] as const;
 /** The Week page (run ISA wall-kit F2, lane C), between Today and Month once its lane is on. */
 export const WALL_WEEK_PAGE = { id: 'week', label: 'Week' } as const;
-/** THE DAY's page buttons: Today and Month, with Week between them once lane C is on. */
-export function wallDayPages(week: boolean = WEEK_READY) {
-  return week ? [WALL_DAY_PAGES[0], WALL_WEEK_PAGE, WALL_DAY_PAGES[1]] as const : WALL_DAY_PAGES;
+/** The Schedule page: the next five days as columns of cards, after Today while BURROW_WALL_SCHEDULE is on (the calendar block's `schedule`). */
+export const WALL_SCHEDULE_PAGE = { id: 'schedule', label: 'Schedule' } as const;
+/** THE DAY's page buttons: Today and Month, with Week between them once lane C is on, and Schedule after Today when it is on. */
+export function wallDayPages(week: boolean = WEEK_READY, schedule: boolean = false) {
+  return [
+    WALL_DAY_PAGES[0],
+    ...(schedule ? [WALL_SCHEDULE_PAGE] : []),
+    ...(week ? [WALL_WEEK_PAGE] : []),
+    WALL_DAY_PAGES[1],
+  ];
 }
 /** `add` is the Add event page (F7, lane H): no page button, opened from the bar's Add event control. */
-export type WallDayPage = (typeof WALL_DAY_PAGES)[number]['id'] | 'week' | 'add';
+export type WallDayPage = (typeof WALL_DAY_PAGES)[number]['id'] | 'week' | 'schedule' | 'add';
 /** The page a bar button opens: Week only while it exists. */
-export function wallDayPageFor(id: string, week: boolean = WEEK_READY): WallDayPage {
-  return id === 'today' ? 'today' : id === 'week' && week ? 'week' : 'month';
+export function wallDayPageFor(id: string, week: boolean = WEEK_READY, schedule: boolean = false): WallDayPage {
+  return id === 'today' ? 'today' : id === 'week' && week ? 'week' : id === 'schedule' && schedule ? 'schedule' : 'month';
 }
 
 /**
@@ -63,14 +71,16 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
   // The Add event control (lane H), in the bar on the Week and Month pages once its lane is on.
   // Once lane H's server answers (the wall's Google account is set up, so the panel carries `adds`); dormant without it.
   const addEvent = ADD_READY && panel.blocks.calendar?.adds ? <AddEventButton onOpen={() => setPage('add')} /> : null;
+  // The Schedule page is opt-in: the server sets the calendar block's `schedule` only with BURROW_WALL_SCHEDULE on.
+  const schedule = SCHEDULE_READY && panel.blocks.calendar?.schedule === true;
   return (
     <>
       <WallViewBar
         door="day"
         onHome={onHome}
-        pages={wallDayPages()}
+        pages={wallDayPages(WEEK_READY, schedule)}
         page={page}
-        onPage={(id) => setPage(wallDayPageFor(id))}
+        onPage={(id) => setPage(wallDayPageFor(id, WEEK_READY, schedule))}
         extra={page === 'month'
           ? (addEvent
             ? <>{addEvent}{monthNav}</>
@@ -83,6 +93,11 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
       <div className="wall-view-body" hidden={page !== 'today'}>
         <WallDay panel={panel} onMemories={onMemories} />
       </div>
+      {schedule ? (
+        <div className="wall-view-body" hidden={page !== 'schedule'}>
+          <WallSchedule now={now} dinner={panel.blocks.grocery?.dinner} visible={page === 'schedule'} />
+        </div>
+      ) : null}
       {WEEK_READY ? (
         <div className="wall-view-body" hidden={page !== 'week'}>
           <WallWeek panel={panel} now={now} visible={page === 'week'} />

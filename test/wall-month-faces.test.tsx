@@ -54,9 +54,9 @@ describe('faces on the Month page (ISC-12 to ISC-16)', () => {
   test('faces: each line wears its event\'s faces, a work event its person\'s, a family event the family\'s mark', () => {
     const html = month(PEOPLE);
     expect(model.workPerson).toBe('u-papa');
-    expect(html).toMatch(/Alma&#x27;s piano<\/span><span class="wall-erings" data-rings="chip" data-event-faces="u-alma"/);
-    expect(html).toMatch(/Sponsor call<\/span><span class="wall-erings" data-rings="chip" data-event-faces="u-papa"/);
-    expect(html).toMatch(/Bake the pies<\/span><span class="wall-erings" data-rings="chip" data-event-faces="family"/);
+    expect(html).toMatch(/Alma&#x27;s piano<\/span><\/span><span class="wall-erings" data-rings="chip" data-event-faces="u-alma"/);
+    expect(html).toMatch(/Sponsor call<\/span><\/span><span class="wall-erings" data-rings="chip" data-event-faces="u-papa"/);
+    expect(html).toMatch(/Bake the pies<\/span><\/span><span class="wall-erings" data-rings="chip" data-event-faces="family"/);
   });
 
   test('faces: with no family on the panel the month draws no rings, as it did before faces', () => {

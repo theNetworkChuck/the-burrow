@@ -115,6 +115,8 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /** The wall panel only: true while BURROW_WALL_SCHEDULE is on, so THE DAY draws its Schedule page. */
+  schedule?: true;
 };
 
 export type CalendarState = {

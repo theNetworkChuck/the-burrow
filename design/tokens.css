@@ -43,6 +43,18 @@
   --side-width: 236px;
   --frame-width: 1040px;
 
+  /* One colour per family member, by their place in the family's order: their events on the
+     wall's Week and Month pages wear it (client/src/wall/people/colour.ts). Mid-tone, so a light
+     tint of each carries --ink words and a full-strength edge reads on the cream card. */
+  --person-1: #2f6fa8;
+  --person-2: #b8456e;
+  --person-3: #2e8a57;
+  --person-4: #d07a1c;
+  --person-5: #7a55b0;
+  --person-6: #1f8a8a;
+  --person-7: #a8692f;
+  --person-8: #5f7d1f;
+
   --radius: 4px;
   --radius-sm: 3px;
   --radius-pill: 999px;
