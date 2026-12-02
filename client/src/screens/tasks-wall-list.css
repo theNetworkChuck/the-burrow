@@ -119,6 +119,9 @@
 .twl-others { display: flex; gap: 14px; margin-left: auto; }
 .twl-other.btn { display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 0 22px 0 14px; border-radius: 18px; border: 2px solid var(--gold);
   background: var(--surface-2); color: var(--ink); text-align: left; text-transform: none; letter-spacing: 0; }
+/* The hosted wall's 64 px floor for every control (wall-views.css, a stronger selector) won over
+   the 96 above, so these drew 66 px (35 pt on an iPad). */
+.tasks-wall-hosted .twl-other.btn { min-height: 96px; }
 .twl-other-words { display: grid; gap: 2px; }
 .twl-other-words b { font-size: 30px; line-height: 1.1; }
 .twl-other-words > span { display: flex; align-items: center; gap: 6px; font-size: 21px; color: var(--ink-2); white-space: nowrap; }

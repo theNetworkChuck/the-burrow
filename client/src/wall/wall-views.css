@@ -419,3 +419,13 @@
    the heading and eight faces still make one page of the pane at its floor. */
 .wall-view .wall-pane .bread-panel .bread-face,
 .wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }
+
+/* Touch targets on an iPad. Apple's HIG floor is 44 pt; the 1920 by 1080 stage draws at about
+   0.53 on a 1024 by 682 iPad window, so 44 pt is 84 stage px. Measured in WebKit at that size,
+   these were 34 to 43 pt. Each grows to the floor in place; nothing moves to a new spot. */
+.app.panel.wall button { touch-action: manipulation; }
+.app.panel.wall .wall-ts-button { min-height: 84px; }
+.tasks-wall-hosted .tasks-who.btn, .tasks-wall-hosted .tasks-tap.btn { min-height: 84px; }
+.tasks-wall-hosted .tasks-ground-button.btn { min-width: 84px; min-height: 84px; font-size: 30px; }
+.tasks-wall-hosted .tasks-pin > .btn:last-child { min-height: 84px; padding: 0 36px; }
+.app.panel.wall .wall-view-house .wall-home-btn, .app.panel.wall .wall-map-replay, .app.panel.wall .wall-map-fold { min-height: 84px; }

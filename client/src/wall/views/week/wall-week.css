@@ -24,10 +24,10 @@
 /* With the Add event control in the bar too (lane H), the pages not showing keep their names and drop "tap to show". */
 .wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-page-btn:not(.is-on) small { display: none; }
 .wall-view-bar.has-extra:has(.wall-week-bar) .wall-add-open span { font-size: 22px; letter-spacing: 0; }
-.wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-ppl-btn { min-width: 64px; }
+.wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-ppl-btn { min-width: 86px; }
 .wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-week-title { min-width: 276px; }
 .wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open), .wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-week-bar { gap: 6px; }
-.wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-ppl { gap: 0; }
+.wall-view-bar.has-extra:has(.wall-week-bar):has(.wall-add-open) .wall-ppl { gap: 2px; }
 .wall-view-bar.has-extra:has(.wall-week-bar) .wall-add-open { min-width: 0; padding: 0 12px; }
 
 .wall-week-bar { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }

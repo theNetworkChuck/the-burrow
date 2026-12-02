@@ -136,8 +136,8 @@
 }
 .wall-ts-right .wall-kit-number b { font-size: 76px; line-height: 1; }
 .wall-ts-right .wall-kit-number span { font-size: 32px; }
-.wall-ts-right .wall-kit-pad-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 76px; column-gap: 12px; row-gap: 12px; margin-top: 14px; }
-.wall-ts-right .wall-kit-pad-key { height: 76px; font-size: 40px; font-weight: 600; background: var(--surface); }
+.wall-ts-right .wall-kit-pad-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 84px; column-gap: 12px; row-gap: 10px; margin-top: 12px; }
+.wall-ts-right .wall-kit-pad-key { height: 84px; font-size: 40px; font-weight: 600; background: var(--surface); }
 .wall-ts-right .wall-kit-pad-key.is-word { font-size: 24px; letter-spacing: .06em; }
 .wall-ts-right .wall-kit-pad-note { min-height: 0; margin: 6px 0 0; font-size: 22px; }
 .wall-ts-right .wall-kit-pad-note:empty { display: none; }
@@ -153,3 +153,7 @@
 .wall-ts-start[data-go="true"] > b { font-size: 44px; letter-spacing: .2em; }
 .wall-ts-start[data-go="true"]:disabled { opacity: .7; }
 .wall-ts-hint { margin: 10px 0 0; font-size: 22px; line-height: 1.25; color: var(--ink-2); text-align: center; }
+
+/* 44 pt on an iPad (84 stage px) for Close and the number keys. */
+.wall-ts-head { height: 88px; }
+.wall-ts-close { min-height: 84px; }

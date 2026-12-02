@@ -8,10 +8,11 @@
    Tokens only; nothing here changes a colour over time.
    ============================================================ */
 
-.wall-ppl { display: flex; gap: 2px; flex: none; }
+.wall-ppl { display: flex; gap: 4px; flex: none; }
 .wall-ppl-btn {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
-  min-width: 66px; height: 104px; margin: 0; padding: 4px 1px 0; border: 0; border-radius: 12px;
+  /* 86 stage px is about 46 pt on an iPad (scale about .53); Apple's floor is 44 pt. */
+  min-width: 86px; height: 104px; margin: 0; padding: 4px 1px 0; border: 0; border-radius: 12px;
   background: none; color: var(--on-bg); font: inherit; cursor: pointer;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
 }
