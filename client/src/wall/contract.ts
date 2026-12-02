@@ -17,9 +17,9 @@ export const WALL_H = 1080;
  * opened from the note on the home board, so the wall never reloads under a
  * hand that is writing.
  */
-export type WallView = 'home' | 'day' | 'family' | 'house' | 'memories' | 'note';
-/** The three doors the dock opens, named, so a new view is never a door by accident. */
-export type WallDoor = 'day' | 'family' | 'house';
+export type WallView = 'home' | 'day' | 'family' | 'house' | 'kitchen' | 'memories' | 'note';
+/** The doors the dock opens, named, so a new view is never a door by accident. */
+export type WallDoor = 'day' | 'family' | 'house' | 'kitchen';
 
 /** What GET /api/panel answers. */
 export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
@@ -28,6 +28,8 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
   { id: 'family', label: 'FAMILY', sub: 'tasks · verses' },
+  // The week's dinners and the grocery list.
+  { id: 'kitchen', label: 'KITCHEN', sub: 'dinners · groceries' },
   { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
   { id: 'house', label: 'THE HOUSE', sub: 'the Map · lights · spells' },
 ] as const;
@@ -37,7 +39,7 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   calendar: ['home', 'day'],
   pensieve: ['home', 'day'],
   // The home board carries tonight's dinner (grocery) once its lane is on (F10).
-  grocery: ['home', 'day'],
+  grocery: ['home', 'day', 'kitchen'],
   // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line); the home board
   // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
   owlery: ['home', 'day'],

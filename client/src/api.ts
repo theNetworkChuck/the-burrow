@@ -1720,10 +1720,14 @@ export type GroceryPanelBlock = {
   needs: number;
   /** Lane D10's: the dinners set for today and the next 7 days, by day; a day with none is absent. */
   dinner?: GroceryDinner[];
+  /** True while BURROW_WALL_KITCHEN is on: the wall's dock draws the KITCHEN door. */
+  kitchen?: true;
 };
 export type GroceryPanelState = {
   needs: number;
   items: GroceryPanelItem[];
+  /** What was ticked off before and is not on the list now, newest first ("buy again" on the KITCHEN door). */
+  recent?: string[];
 };
 export type GroceryItem = {
   id: string;

@@ -16,6 +16,7 @@ import { createWallAutoView, type WallAutoView } from './auto-view.ts';
 import { WallDayDoor } from './WallDayDoor.tsx';
 import { shareWallZone, WallFamily } from './WallFamily.tsx';
 import { WallHouse } from './WallHouse.tsx';
+import { WallKitchen } from '../kitchen/WallKitchen.tsx';
 import { WallNote } from '../note/WallNote.tsx';
 import { wallNoteUse } from '../note/use.ts';
 import '../wall-views.css';
@@ -42,6 +43,8 @@ export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, 
         <WallNote panel={panel} reload={reload} onHome={onHome} />
       ) : view === 'day' ? (
         <WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} />
+      ) : view === 'kitchen' ? (
+        <WallKitchen onHome={onHome} reload={reload} />
       ) : view === 'family' ? (
         <WallFamily panel={panel} panelAsked={panelAsked} reload={reload} onHome={onHome} focusPerson={focusPerson} />
       ) : (

@@ -1,0 +1,102 @@
+/* ═══════════════ KITCHEN · dinner this week and the grocery list ═══════════════
+   Inside a door's body (1832 by 880 under its bar), so nothing
+   scrolls: two cream cards side by side, the week's dinners (1080 wide) and
+   the groceries (the rest). The cards paint cream, so their words take the
+   --ink scale; the sheets reuse the Add event page's card and keys.
+   Tonight, a planned day and a ticked item are each told by a word or a
+   shape as well as colour. Tokens only; no colour is animated.
+   Every button is at least 92 px tall: 49 pt on the iPad. */
+
+.wk-kitchen { position: absolute; inset: 0; display: flex; gap: 32px; }
+.wk-kitchen-card {
+  position: relative; display: flex; flex-direction: column; min-width: 0; padding: 26px 32px 24px; overflow: clip;
+  background: var(--surface); color: var(--ink); border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--line), 0 0 0 8px var(--wall-shade-1), 0 18px 40px var(--wall-shade-2);
+}
+.wk-kitchen-card::before { content: ''; position: absolute; inset: 9px; border: 1.5px solid var(--line-soft); border-radius: 4px; pointer-events: none; }
+.wk-kitchen-note { margin: 0; font-size: 24px; color: var(--ink-2); }
+
+/* ── dinner this week: eight tiles in two columns, tonight first ── */
+.wk-dinners { flex: none; width: 1080px; }
+.wk-dinner-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 16px; margin-top: 18px; }
+.wk-dinner-day {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; min-width: 0; min-height: 92px; padding: 10px 22px; text-align: left;
+  border: 2px solid var(--line-soft); border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.wk-dinner-day[data-today='true'] { border: 4px solid var(--gold); padding: 8px 20px; }
+.wk-dinner-day:not([data-set]) { border-style: dashed; background: var(--surface); }
+.wk-dinner-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* The day on one line over the dish: TONIGHT or WED in capitals, then the date. */
+.wk-dinner-when { flex: none; display: flex; align-items: baseline; gap: 14px; min-width: 0; white-space: nowrap; }
+.wk-dinner-when b { font-size: 26px; font-weight: 700; letter-spacing: .14em; color: var(--gold-ink); }
+.wk-dinner-day[data-today='true'] .wk-dinner-when b { color: var(--accent-ink); }
+.wk-dinner-when small { min-width: 0; overflow: clip; text-overflow: ellipsis; font-size: 22px; color: var(--ink-2); }
+.wk-dinner-dish { flex: none; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 80px; }
+.wk-dinner-mark { flex: none; display: flex; }
+.wk-dinner-words {
+  min-width: 0; font-size: 34px; font-weight: 500; line-height: 1.15;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip;
+}
+.wk-dinner-empty { font-size: 26px; font-style: italic; color: var(--ink-2); }
+
+/* ── the grocery list: one big row per item, a tick box at the left ── */
+.wk-groceries { flex: 1; }
+.wk-groceries-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wk-groceries-head .wall-label { flex: 1; min-width: 0; }
+.wk-add-item { gap: 8px; min-width: 150px; min-height: 92px; }
+.wk-add-item svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; }
+.wk-grocery-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; overflow: clip; }
+.wk-grocery-row {
+  display: flex; align-items: center; gap: 20px; width: 100%; min-height: 84px; padding: 0 14px; text-align: left;
+  border: 0; border-bottom: 1.5px solid var(--surface-3); background: none; color: var(--ink); font: inherit;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.wk-grocery-row:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.wk-tick {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;
+  border: 3px solid var(--gold-ink); border-radius: 12px; background: var(--surface);
+}
+.wk-tick svg { width: 42px; height: 42px; fill: none; stroke: var(--accent-ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.wk-grocery-name { flex: 1; min-width: 0; font-size: 38px; line-height: 1.15; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wk-grocery-row[data-ticked='true'] .wk-grocery-name { text-decoration: line-through; text-decoration-thickness: 3px; color: var(--ink-2); }
+.wk-grocery-qty, .wk-grocery-keep { flex: none; font-size: 24px; color: var(--ink-2); white-space: nowrap; }
+.wk-grocery-keep { font-style: italic; color: var(--accent-ink); }
+.wk-grocery-none { padding: 24px 14px; font-size: 30px; font-style: italic; color: var(--ink-2); }
+.wk-groceries-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 92px; padding-top: 8px; border-top: 2px solid var(--surface-3); }
+.wk-pager { display: flex; gap: 12px; margin-left: auto; }
+.wk-pager .wall-add-btn { min-width: 130px; min-height: 84px; font-size: 26px; padding: 0 18px; }
+
+/* ── a sheet: the Add event page's card, then the buttons and the keyboard ── */
+.wk-sheet-mark { flex: none; display: flex; align-items: center; justify-content: center; width: 104px; height: 104px; border: 4px solid var(--gold); border-radius: 50%; background: var(--surface-2); }
+.wk-sheet-plus svg { width: 56px; height: 56px; fill: none; stroke: var(--gold-ink); stroke-width: 5; stroke-linecap: round; }
+.wk-sheet-body { flex: 1; min-height: 0; display: flex; justify-content: center; padding-top: 22px; overflow: clip; }
+.wk-sheet-type { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; }
+.wk-chips { display: flex; align-items: center; justify-content: safe center; gap: 12px; height: 92px; max-width: 1832px; overflow: clip; }
+.wk-chips > .wall-kit-ask { margin-right: 14px; white-space: nowrap; }
+.wk-chip {
+  flex: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 88px; max-width: 400px; padding: 0 24px;
+  border: 2px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--on-bg); box-shadow: var(--shadow);
+  font: inherit; font-size: 28px; font-weight: 600; white-space: nowrap; overflow: clip; text-overflow: ellipsis;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.wk-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-chip[aria-pressed='true'] { border-width: 4px; border-color: var(--on-accent); padding: 0 22px; }
+.wk-chip:disabled { opacity: .5; }
+.wk-chip:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 4px; }
+
+/* An item added by mistake is deleted from its row (asked once, in words), and a name is taken
+   off "buy again" by the cross beside it. */
+.wk-grocery-item { display: flex; align-items: stretch; border-bottom: 1.5px solid var(--surface-3); }
+.wk-grocery-item .wk-grocery-row { flex: 1; min-width: 0; border-bottom: 0; }
+.wk-grocery-x, .wk-chip-x {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 84px; min-height: 84px; padding: 0;
+  border: 0; background: none; color: var(--ink-2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.wk-grocery-x svg, .wk-chip-x svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
+.wk-grocery-x:focus-visible, .wk-chip-x:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.wk-grocery-ask { display: flex; flex: 1; align-items: center; gap: 16px; min-height: 84px; padding: 0 14px; }
+.wk-grocery-ask .wall-add-btn { min-width: 150px; min-height: 84px; font-size: 26px; }
+.wk-chip-pair { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.wk-chip-pair .wk-chip-x { width: 72px; min-height: 88px; color: var(--on-bg-2); }
+.wk-chip-pair .wk-chip-x:focus-visible { outline-color: var(--on-accent); }

@@ -28,6 +28,7 @@
 import type { DB } from '../../db.ts';
 import { audit } from '../../audit.ts';
 import { agentPerson } from '../../actor.ts';
+import type { Actor } from '../../auth.ts';
 import { badRequest } from '../../lib/http.ts';
 import { patDoor } from '../../lib/pat.ts';
 import { isDemoMode } from '../../demo/index.ts';
@@ -44,7 +45,7 @@ export const DISH_MAX = 60;
 /** How many dishes the phone offers as "had before". */
 export const RECENT_DISHES = 8;
 
-export type DinnerVia = 'phone' | 'voice';
+export type DinnerVia = 'phone' | 'voice' | 'wall';
 export type GroceryDinner = { day: string; dish: string };
 
 // ---------------------------------------------------------------- the house day
@@ -192,7 +193,7 @@ function setter(ctx: Ctx): string {
 }
 
 /** The phone's view: the window, each day with its line or none, and the dishes had before. */
-function dinnerState(db: DB, today: string) {
+export function dinnerState(db: DB, today: string) {
   const set = new Map(
     db
       .query<{ day: string; dish: string; via: DinnerVia }, [string, string]>(
@@ -225,6 +226,38 @@ function dinnerState(db: DB, today: string) {
 }
 
 export type DinnerState = ReturnType<typeof dinnerState>;
+
+/**
+ * The KITCHEN door's dinner week sets and clears a day at the wall. The
+ * caller (the grocery module's panelApi) has already fenced the request to
+ * BURROW_WALL_NETS and named who is setting it (a PIN session, or a face
+ * tapped when BURROW_WALL_DINNER_NO_PIN is on), so the row says it was set at
+ * the wall by that person.
+ */
+export function wallSetDinner(db: DB, setBy: Actor, dayValue: unknown, dishValue: unknown): DinnerState {
+  const today = houseDayOf(clock());
+  const day = dinnerDay(dayValue, today);
+  const dish = dishText(dishValue);
+  if (setBy.kind !== 'user') throw badRequest('dinner is set by a person at the wall');
+  writeDinner(db, { day, dish, via: 'wall', set_by: setBy.user.id, set_at: now() },
+    () => audit(db, setBy, 'grocery.dinner.set', day, { via: 'wall' }));
+  return dinnerState(db, today);
+}
+
+export function wallClearDinner(db: DB, setBy: Actor, dayValue: unknown): DinnerState {
+  const today = houseDayOf(clock());
+  const day = dinnerDay(dayValue, today);
+  db.transaction(() => {
+    const cleared = db.query('DELETE FROM grocery_dinners WHERE day = ?').run(day).changes;
+    audit(db, setBy, 'grocery.dinner.clear', day, { via: 'wall', cleared: cleared > 0 });
+  }).immediate();
+  return dinnerState(db, today);
+}
+
+/** The wall's read of the dinner week: the same as the phone's. */
+export function wallDinnerState(db: DB): DinnerState {
+  return dinnerState(db, houseDayOf(clock()));
+}
 
 async function objectBody(ctx: Ctx): Promise<Record<string, unknown>> {
   const body = await ctx.body<unknown>();
@@ -308,7 +341,7 @@ export function exportDinners(db: DB): ExportFile[] {
   const inline = (value: string) => value.replace(/\s+/g, ' ').trim();
   const body = rows.map((row) =>
     `## ${row.day}\n\n${inline(row.dish)}\n\n` +
-    `- Set by: ${inline(row.set_by)}, ${row.via === 'voice' ? 'said to Pat' : 'typed on a phone'}\n` +
+    `- Set by: ${inline(row.set_by)}, ${row.via === 'voice' ? 'said to Pat' : row.via === 'wall' ? 'set at the kitchen wall' : 'typed on a phone'}\n` +
     `- Set: ${row.set_at}\n\n` +
     `<!-- grocery-dinner:${encodeMarker(row)} -->`,
   ).join('\n\n');
@@ -322,7 +355,7 @@ export function readDinners(content: string, people: RestorePeople): DinnerRow[]
   return rows.map((row, index) => {
     const malformed = `grocery dinner marker ${index} is malformed`;
     if (!exactKeys(row, DINNER_KEYS) || !validDay(row.day) || typeof row.dish !== 'string'
-      || (row.via !== 'phone' && row.via !== 'voice') || !validIso(row.set_at)) {
+      || (row.via !== 'phone' && row.via !== 'voice' && row.via !== 'wall') || !validIso(row.set_at)) {
       throw new Error(malformed);
     }
     let dish: string;

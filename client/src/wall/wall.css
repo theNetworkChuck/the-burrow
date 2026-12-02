@@ -414,6 +414,13 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-door-words { display: block; min-width: 0; text-align: left; }
 .wall-door-words b { display: block; font-size: 36px; font-weight: 600; letter-spacing: .13em; white-space: nowrap; }
 .wall-door-words > span { display: block; font-size: 22px; letter-spacing: .02em; color: var(--on-bg-2); white-space: nowrap; }
+/* With the KITCHEN door on (BURROW_WALL_KITCHEN), four doors and Pat's share the dock: each door's
+   mark, gap and lettering close up so THE HOUSE and its line fit a door's share of the row. */
+.wall-dock[data-doors="4"] { gap: 20px; }
+.wall-dock[data-doors="4"] .wall-door { gap: 14px; padding: 0 14px; }
+.wall-dock[data-doors="4"] .wall-door svg { width: 56px; height: 56px; }
+.wall-dock[data-doors="4"] .wall-door-words b { font-size: 32px; letter-spacing: .08em; }
+.wall-dock[data-doors="4"] .wall-door-words > span { font-size: 20px; letter-spacing: 0; }
 
 /* ---------- motion, only for those who have not asked for less ---------- */
 @media (prefers-reduced-motion: no-preference) {

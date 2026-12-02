@@ -331,7 +331,8 @@ describe('ISC-94: dinner lines are the family\'s and durable', () => {
     for (const change of [
       (row: Record<string, unknown>) => ({ ...row, dish: 'Tacos \u{1F32E}' }),
       (row: Record<string, unknown>) => ({ ...row, day: '2026-02-30' }),
-      (row: Record<string, unknown>) => ({ ...row, via: 'wall' }),
+      // 'wall' is a real via (the KITCHEN door), so an unknown one stands in.
+      (row: Record<string, unknown>) => ({ ...row, via: 'fax' }),
       (row: Record<string, unknown>) => ({ ...row, set_by: 'Nobody At All' }),
       (row: Record<string, unknown>) => ({ ...row, extra: 1 }),
       (row: Record<string, unknown>) => ({ ...row, day: '2026-10-01' }),

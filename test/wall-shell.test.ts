@@ -131,10 +131,10 @@ describe('ISC-197 cold start: a door opened before the house has answered', () =
     renderToStaticMarkup(createElement(WallViewHost, { view, panel, reload: async () => {}, onHome: () => {}, focusPerson: null }));
   // What each door draws of its own once it is open: THE DAY's Month page and
   // THE HOUSE's Map read the house themselves; FAMILY's pages are its own.
-  const OWN: Record<WallDoor, string> = { day: 'wall-month-body', family: 'wall-family', house: 'wall-house' };
+  const OWN: Record<WallDoor, string> = { day: 'wall-month-body', family: 'wall-family', house: 'wall-house', kitchen: 'wk-kitchen' };
 
   test('cold start: with no panel yet, every door opens its own screen and starts its own reads, never a loading line', () => {
-    for (const view of ['day', 'family', 'house'] as const) {
+    for (const view of ['day', 'family', 'house', 'kitchen'] as const) {
       const html = host(view, null);
       expect(html).not.toContain('Reading the house');
       expect(html).toContain(OWN[view]);

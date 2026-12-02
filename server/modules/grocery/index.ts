@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPerson } from '../../actor.ts';
-import type { Actor } from '../../auth.ts';
+import type { Actor, User } from '../../auth.ts';
 import { audit } from '../../audit.ts';
 import type { DB } from '../../db.ts';
 import { maskGuest, guestVisible } from '../../lib/guests.ts';
@@ -19,7 +19,9 @@ import type {
   RestorePeople,
   ViewCtx,
 } from '../../module.ts';
-import { DINNER_FILE, dinnerRoutes, exportDinners, insertDinners, panelDinner, readDinners } from './dinner.ts';
+import { DINNER_FILE, dinnerRoutes, exportDinners, insertDinners, panelDinner, readDinners, wallClearDinner, wallDinnerState, wallSetDinner } from './dinner.ts';
+import { inNets } from '../../lib/nets.ts';
+import { wallActor } from '../tasks/pin.ts';
 
 const PANEL_ACTOR = {
   kind: 'agent',
@@ -181,7 +183,9 @@ function panel(ctx: ViewCtx) {
   const needs = panelItems(ctx.db).length;
   // Tonight's and the next seven days' dinners (dinner.ts), only when one is set.
   const dinner = panelDinner(ctx);
-  return dinner ? { needs, dinner } : { needs };
+  // The KITCHEN door is drawn only while BURROW_WALL_KITCHEN is on; unset, the block is as before.
+  const kitchen = wallKitchenOn() ? { kitchen: true as const } : {};
+  return dinner ? { needs, dinner, ...kitchen } : { needs, ...kitchen };
 }
 
 function panelItems(db: DB): GroceryPanelItem[] {
@@ -198,9 +202,63 @@ function panelItems(db: DB): GroceryPanelItem[] {
   return rows;
 }
 
+/** "Buy again" on the KITCHEN door: the newest distinct names ticked off that are not on the list now. */
+export const BUY_AGAIN = 12;
+function buyAgain(db: DB): string[] {
+  const rows = db
+    .query<{ name: string; norm_name: string }, []>(
+      `SELECT name, norm_name FROM grocery_items
+        WHERE state = 'done'
+          AND norm_name NOT IN (SELECT norm_name FROM grocery_items WHERE state = 'active')
+        ORDER BY resolved_at DESC, created_at DESC LIMIT 200`,
+    )
+    .all();
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const row of rows) {
+    if (seen.has(row.norm_name)) continue;
+    seen.add(row.norm_name);
+    names.push(row.name);
+    if (names.length === BUY_AGAIN) break;
+  }
+  return names;
+}
+
 function panelState(db: DB) {
   const items = panelItems(db);
-  return { needs: items.length, items };
+  return wallKitchenOn() ? { needs: items.length, items, recent: buyAgain(db) } : { needs: items.length, items };
+}
+
+/**
+ * BURROW_WALL_KITCHEN=1 adds the KITCHEN door to the wall's dock and opens its
+ * routes. Unset (the default), the dock keeps its three doors, the routes below
+ * answer 404 and the grocery panel state carries no "buy again" list.
+ */
+export function wallKitchenOn(): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(process.env.BURROW_WALL_KITCHEN?.trim().toLowerCase() ?? '');
+}
+
+/**
+ * BURROW_WALL_DINNER_NO_PIN=1 lets anyone at the wall set a dinner by tapping
+ * a face, with no PIN. Unset, the KITCHEN door asks for a family member's PIN
+ * (the Tasks wall session), as every other named write at the wall does.
+ */
+export function wallDinnerNoPin(): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(process.env.BURROW_WALL_DINNER_NO_PIN?.trim().toLowerCase() ?? '');
+}
+
+/** The faces the KITCHEN door offers for "who is setting dinner" in no-PIN mode: the household, no guests. */
+function dinnerPeople(db: DB): { id: string; name: string; initial: string; parent: boolean }[] {
+  return db
+    .query<{ id: string; name: string; role: string }, []>("SELECT id, name, role FROM users WHERE disabled_at IS NULL AND role != 'guest' ORDER BY sort, name")
+    .all()
+    .map(({ id, name, role }) => ({ id, name, initial: Array.from(name)[0]?.toUpperCase() ?? '?', parent: role === 'admin' }));
+}
+
+function dinnerSetter(db: DB, id: string | null): Actor {
+  const user = id ? db.query<User, [string]>("SELECT * FROM users WHERE id = ? AND disabled_at IS NULL AND role != 'guest'").get(id) : null;
+  if (!user) throw badRequest('tap who is setting dinner');
+  return { kind: 'user', user, scopes: [] };
 }
 
 function panelItem(db: DB, id: string): GroceryPanelItem {
@@ -263,6 +321,64 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     return json(item);
   }
 
+  // The KITCHEN door. Its routes answer only the wall's own networks.
+  const tick = ctx.subPath.match(/^\/items\/([^/]+)\/done$/);
+  const remove = ctx.subPath.match(/^\/items\/([^/]+)$/);
+  const dinnerDay = ctx.subPath.match(/^\/dinner\/([^/]+)$/);
+  if (!tick && !remove && !dinnerDay && ctx.subPath !== '/dinner' && ctx.subPath !== '/recent/forget') return null;
+  if (!wallKitchenOn()) return null;
+  if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound('no such panel route');
+
+  // Ticking an item off needs no PIN, as adding one needs none: the list is the house's.
+  if (tick && ctx.method === 'POST') {
+    const id = decodeURIComponent(tick[1]!);
+    return json(ctx.db.transaction(() => {
+      const done = ctx.db.query(
+        "UPDATE grocery_items SET state = 'done', resolved_at = ? WHERE id = ? AND state = 'active'",
+      ).run(now(), id).changes;
+      auditPanel(ctx.db, 'grocery.panel.item.done', id, { done: done > 0 });
+      return panelState(ctx.db);
+    }).immediate());
+  }
+
+  // An item added by mistake (a typo) is deleted, not ticked, so it never lands in "buy again".
+  if (remove && ctx.method === 'DELETE') {
+    const id = decodeURIComponent(remove[1]!);
+    return json(ctx.db.transaction(() => {
+      ctx.db.query('DELETE FROM grocery_item_requests WHERE item_id = ?').run(id);
+      const gone = ctx.db.query("DELETE FROM grocery_items WHERE id = ? AND state = 'active'").run(id).changes;
+      auditPanel(ctx.db, 'grocery.panel.item.delete', id, { deleted: gone > 0 });
+      return panelState(ctx.db);
+    }).immediate());
+  }
+
+  // A name taken off "buy again": every ticked-off row of that name goes, so it is not offered again.
+  if (ctx.subPath === '/recent/forget' && ctx.method === 'POST') {
+    const normName = norm(itemName((await panelBody(ctx)).name));
+    return json(ctx.db.transaction(() => {
+      ctx.db.query("DELETE FROM grocery_item_requests WHERE item_id IN (SELECT id FROM grocery_items WHERE norm_name = ? AND state = 'done')").run(normName);
+      const gone = ctx.db.query("DELETE FROM grocery_items WHERE norm_name = ? AND state = 'done'").run(normName).changes;
+      auditPanel(ctx.db, 'grocery.panel.recent.forget', normName, { deleted: gone });
+      return panelState(ctx.db);
+    }).immediate());
+  }
+
+  if (ctx.subPath === '/dinner' && ctx.method === 'GET') return json({ ...wallDinnerState(ctx.db), pin: !wallDinnerNoPin() });
+  // Who may be named as setting a dinner with no PIN; with the PIN rule on, the door uses the PIN pickers instead.
+  if (ctx.subPath === '/dinner/people' && ctx.method === 'GET') {
+    if (!wallDinnerNoPin()) throw notFound('no such panel route');
+    return json({ people: dinnerPeople(ctx.db) });
+  }
+
+  // A dinner carries who set it: a family member's PIN session, or (BURROW_WALL_DINNER_NO_PIN) the face tapped, as `?by=`.
+  if (dinnerDay && (ctx.method === 'PUT' || ctx.method === 'DELETE')) {
+    const byFace = wallDinnerNoPin() && !ctx.req.headers.get('x-burrow-wall-session');
+    const actor = byFace ? dinnerSetter(ctx.db, new URL(ctx.req.url).searchParams.get('by')) : wallActor(ctx.db, ctx.req).actor;
+    const day = decodeURIComponent(dinnerDay[1]!);
+    if (ctx.method === 'DELETE') return json({ ...wallClearDinner(ctx.db, actor, day), pin: !wallDinnerNoPin() });
+    const body = await panelBody(ctx);
+    return json({ ...wallSetDinner(ctx.db, actor, day, body.dish), pin: !wallDinnerNoPin() });
+  }
   return null;
 }
 
@@ -419,6 +535,10 @@ export const grocery: BurrowModule = {
     {
       name: 'grocery/003_dinner.sql',
       sql: readFileSync(join(import.meta.dir, '003_dinner.sql'), 'utf8'),
+    },
+    {
+      name: 'grocery/004_dinner_wall.sql',
+      sql: readFileSync(join(import.meta.dir, '004_dinner_wall.sql'), 'utf8'),
     },
   ],
   routes: [

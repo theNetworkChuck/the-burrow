@@ -78,6 +78,7 @@ describe('grocery module skeleton', () => {
       'grocery/001_schema.sql',
       'grocery/002_flatten.sql',
       'grocery/003_dinner.sql',
+      'grocery/004_dinner_wall.sql',
     ]);
     expect(
       grocery.routes.map(({ method, path, scope, admin }) => ({
