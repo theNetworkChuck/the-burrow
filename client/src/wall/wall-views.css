@@ -419,3 +419,7 @@
    the heading and eight faces still make one page of the pane at its floor. */
 .wall-view .wall-pane .bread-panel .bread-face,
 .wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }
+
+/* The parents' switch for the wall's sounds; its words and its picture both say on or off. */
+.tkw-sounds.btn { display: inline-flex; align-items: center; gap: 10px; }
+.tkw-sounds-mark { width: 40px; height: 40px; flex: none; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }

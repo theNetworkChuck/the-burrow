@@ -10,6 +10,7 @@ import { isProvidedHabit } from '../../daily-habits.ts';
 import { now, sha256 } from '../../lib/ids.ts';
 import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
+import { setWallQuiet, wallQuiet } from './model.ts';
 import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
 import { openWall, setPin, wallActor } from './pin.ts';
@@ -335,7 +336,12 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+/** Whether one of the family has a birthday on this house day, so the wall's celebration brings cake. */
+function birthdayOn(db: DB, day: string): boolean {
+  // guests: already filters guests: SQL role clause, and no name is read
+  return !!db.query<{ one: number }, [string]>("SELECT 1 AS one FROM users WHERE role <> 'guest' AND disabled_at IS NULL AND substr(birthday, 6, 5) = ?").get(day.slice(5));
+}
+function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), birthday: birthdayOn(db, day), quiet: wallQuiet(db), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));
@@ -403,6 +409,19 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
       const answer = askForItem(ctx.db, asked);
       audit(ctx.db, wall.actor, 'tasks.koin.request', wall.user, { for: wall.user, item: asked.item_id, ...('seq' in answer ? { seq: answer.seq } : {}), result: answer.state });
       return { ...answer, shop: wallShop(ctx.db, wall.user) };
+    }).immediate());
+  }
+  // The wall's own sounds on or off (model.ts wallQuiet), from a parent's PIN session at the wall only.
+  if (ctx.subPath === '/sounds' && ctx.method === 'POST') {
+    if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound();
+    const wall = wallActor(ctx.db, ctx.req);
+    if (!wall.parent || wall.actor.kind !== 'user' || wall.actor.user.role !== 'admin') throw forbidden('a parent switches the wall\'s sounds');
+    const b = objectBody(await ctx.body());
+    if (typeof b.quiet !== 'boolean' || Object.keys(b).length !== 1) throw badRequest('set quiet to true or false');
+    return json(ctx.db.transaction(() => {
+      setWallQuiet(ctx.db, b.quiet as boolean);
+      audit(ctx.db, wall.actor, 'tasks.wall.sounds', null, { quiet: b.quiet });
+      return { quiet: wallQuiet(ctx.db) };
     }).immediate());
   }
   if (ctx.subPath === '/koin/shop' && ctx.method === 'GET')

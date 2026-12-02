@@ -3,7 +3,7 @@ import type { ExportFile, RestorePeople } from '../../module.ts';
 import { TextNormalization } from '../../lib/text.ts';
 import { exactKeys, jsonRows, validIso } from '../../lib/restore.ts';
 import { validateRule, validTaskDay, ruleWords } from '../../../shared/tasks-words.ts';
-import { tasksIn, type Task } from './model.ts';
+import { tasksIn, WALL_QUIET, type Task } from './model.ts';
 import { seedTasks } from './seed.ts';
 import { exportZone, restoreZone, ZONE_EXPORT_PATH } from './zone.ts';
 import { anyKoin, exportKoin, KOIN_EXPORT_PATH, restoreKoin } from './koin-restore.ts';
@@ -156,9 +156,10 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
       db.query('INSERT INTO tasks_people(user_id,read_aloud) VALUES (?,?)').run(user(r.user_id, 'people'), Number(r.read_aloud));
     }
     const state=read('state');
-    if(tasks.length&&state.length!==1)fail('state');
+    // Besides the first-boot marker, state may hold the wall's quiet switch (model.ts wallQuiet).
+    if(tasks.length&&state.filter(r=>r.key==='seeded').length!==1)fail('state');
     for (const r of state) {
-      if (!exactKeys(r, ['key', 'value']) || r.key !== 'seeded' || r.value !== '1')
+      if (!exactKeys(r, ['key', 'value']) || !((r.key === 'seeded' && r.value === '1') || (r.key === WALL_QUIET && r.value === '1')))
         fail('state');
       db.query('INSERT INTO tasks_meta(key,value) VALUES (?,?)').run(String(r.key), String(r.value));
     }

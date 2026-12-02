@@ -304,3 +304,16 @@ export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(),
     ? Number(b.part === current) - Number(a.part === current) || Number(a.done) - Number(b.done)
     : Number(a.done) - Number(b.done) || Number(b.part === current) - Number(a.part === current));
 }
+/**
+ * The wall's own sounds (the celebration's chime, and any sound the wall plays by itself) are off while tasks_meta
+ * holds `wall:quiet`. A parent's PIN session switches it at the wall (panelApi `/sounds`); the board carries it as
+ * `quiet`, and it is exported and restored with the rest of tasks_meta.
+ */
+export const WALL_QUIET = 'wall:quiet';
+export function wallQuiet(db: DB): boolean {
+  return !!db.query('SELECT 1 FROM tasks_meta WHERE key = ?').get(WALL_QUIET);
+}
+export function setWallQuiet(db: DB, quiet: boolean): void {
+  if (quiet) db.query("INSERT OR IGNORE INTO tasks_meta(key,value) VALUES (?, '1')").run(WALL_QUIET);
+  else db.query('DELETE FROM tasks_meta WHERE key = ?').run(WALL_QUIET);
+}

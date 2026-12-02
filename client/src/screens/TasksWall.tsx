@@ -18,6 +18,7 @@ import { KoinShopPage } from '../wall/koin/KoinShop.tsx';
 import { TasksWallList } from './TasksWallList.tsx';
 import { TaskPersonMark } from './TaskMarks.tsx';
 import { houseTimeZone } from '../wall/home/header.ts';
+import { setWallQuiet } from '../wall/chime.ts';
 import '../tasks.css';
 type WallSession={token:string;parent:boolean;user:string};
 
@@ -123,6 +124,10 @@ export function OpenWallList({session,person,request,left,onClose,onEdit,onMarke
     <button className="btn tasks-main" onClick={onClose}>I’m done for now</button>
   </section>;
 }
+/** The wall's sounds as a speaker, with sound waves while on and a cross while off: a picture only. */
+function SoundsMark({off}:{off:boolean}){
+  return <svg className="tkw-sounds-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 19h8l10-8v26l-10-8H8z"/>{off?<path d="M33 19l10 10M43 19L33 29"/>:<path d="M32 18a9 9 0 0 1 0 12M37 13a16 16 0 0 1 0 22"/>}</svg>;
+}
 /**
  * The wall's Tasks block, and while Zone Mode runs (or holds its ending) the
  * whole wall's scoreboard (Phase 48, C27). One wall session serves both: a
@@ -141,6 +146,8 @@ export function TasksWall({initial,initialAsked=0,compact=false,onZoneScreen,hos
   const [board,setBoard]=useState<TasksBoard|null>(initial??null),[chosen,setChosen]=useState<TaskPerson|null>(()=>focusTarget(initial??null,focusPerson)),[parentEntry,setParentEntry]=useState<TaskPerson|undefined>();
   const [session,setSession]=useState<WallSession|null>(null),[edit,setEdit]=useState(false),[left,setLeft]=useState(60),[problem,setProblem]=useState('');
   // zoneParent: a parent's wall session that works the zone controls in the scoreboard's footer, with no overlay.
+  // The parents' switch for the wall's own sounds (chime.ts); the board says where it stands, a tap answers sooner.
+  const [quietSaid,setQuietSaid]=useState<boolean|null>(null);
   const [zoneParent,setZoneParent]=useState(false),[zoneBusy,setZoneBusy]=useState(false),[zoneProblem,setZoneProblem]=useState('');
   const [clock,setClock]=useState(()=>new Date().toLocaleTimeString('en-US',{timeZone:houseTimeZone(),hour:'numeric',minute:'2-digit'}));
   const current=useRef<WallSession|null>(null),idle=useRef<ReturnType<typeof createWallIdleLock>|null>(null),mounted=useRef(true);
@@ -177,6 +184,11 @@ export function TasksWall({initial,initialAsked=0,compact=false,onZoneScreen,hos
     catch(error){setZoneProblem(error instanceof Error?error.message:'Zone mode did not answer.');}
     finally{setZoneBusy(false);}
   };
+  const quiet=quietSaid??!!board?.quiet;
+  const sounds=async()=>{setZoneProblem('');
+    try{const answer=await request<{quiet:boolean}>('/sounds','POST',{quiet:!quiet});setQuietSaid(answer.quiet);setWallQuiet(answer.quiet);}
+    catch(error){setZoneProblem(error instanceof Error?error.message:'The wall’s sounds did not change.');}
+  };
   // On the wall the shell's reader (`shared`) can hold a session before any board has answered (WallFamily mounts this for it
   // with no panel tasks block): the scoreboard draws from that reader alone, and only a parent's PIN, which opens on a girl's
   // list, waits for the board. The desk's board reads both itself and keeps its opening line. Past here a null board means
@@ -195,7 +207,7 @@ export function TasksWall({initial,initialAsked=0,compact=false,onZoneScreen,hos
     </div>
     {layer==='pin'&&chosen?<TaskPin key={`${chosen.id}:${parentEntry?.id??''}`} person={chosen} parentEntry={parentEntry} onBack={()=>setChosen(null)} onOpened={opened=>{current.current=opened;setSession(opened);const next=wallAfterPin(state,{parentEntry:!!parentEntry,parentSession:opened.parent,zoneOn});setZoneParent(next.zoneParent);if(next.zoneParent)setEdit(false);else setEdit(!!parentEntry);}}/>:null}
     {overlay&&session&&chosen?<TaskOverlay label={edit?'Change family lists':`${chosen.name}’s open list`} onClose={close}><div className="tasks-wall-work" onPointerDownCapture={touch} onPointerUpCapture={touch} onPointerMoveCapture={e=>{if(e.buttons)touch();}} onTouchMoveCapture={touch} onTouchEndCapture={touch} onKeyDownCapture={touch} onWheelCapture={touch}>
-      {edit&&session.parent?<><header className="tasks-edit-bar"><span className="tasks-lock">Locks in {left}s</span>{!zoneOn?<button className="btn tasks-ground-button" disabled={zoneBusy} onClick={()=>void zoneAct('start')}>Start zone mode</button>:null}<button className="btn tasks-ground-button" onClick={close}>Close family lists</button></header>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}{hosted?<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/></WallFit>:<TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/>}</>:<>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}<OpenWallList session={session} person={chosen} request={request} left={left} onClose={close} onEdit={()=>setEdit(true)} onMarked={()=>{tasks.mark();void tasks.read(true);zone.refresh();onTicked?.();}} onZoneStart={!zoneOn?()=>void zoneAct('start'):undefined} paged={hosted} koin={board?.lists.find(list=>list.id===chosen.id)?.koin}/></>}
+      {edit&&session.parent?<><header className="tasks-edit-bar"><span className="tasks-lock">Locks in {left}s</span>{hosted?<button type="button" className="btn tasks-ground-button tkw-sounds" aria-pressed={!quiet} onClick={()=>void sounds()}><SoundsMark off={quiet}/>{quiet?'Sounds off':'Sounds on'}</button>:null}{!zoneOn?<button className="btn tasks-ground-button" disabled={zoneBusy} onClick={()=>void zoneAct('start')}>Start zone mode</button>:null}<button className="btn tasks-ground-button" onClick={close}>Close family lists</button></header>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}{hosted?<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/></WallFit>:<TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/>}</>:<>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}<OpenWallList session={session} person={chosen} request={request} left={left} onClose={close} onEdit={()=>setEdit(true)} onMarked={()=>{tasks.mark();void tasks.read(true);zone.refresh();onTicked?.();}} onZoneStart={!zoneOn?()=>void zoneAct('start'):undefined} paged={hosted} koin={board?.lists.find(list=>list.id===chosen.id)?.koin}/></>}
     </div></TaskOverlay>:null}
   </div>;
 }
