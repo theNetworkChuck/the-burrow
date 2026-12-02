@@ -12,7 +12,7 @@ import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
 import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
-import { openWall, setPin, wallActor } from './pin.ts';
+import { childNoPin, openWall, openWallNoPin, setPin, wallActor } from './pin.ts';
 import { readAloud } from './prefs.ts';
 import { narrateTask, taskAudio } from './voice.ts';
 import { exportTasks, restoreTasks } from './restore.ts';
@@ -335,13 +335,14 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), ...(childNoPin() ? { no_pin: true } : {}), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));
   if (ctx.method === 'POST' && ctx.subPath === '/open') {
     const b = objectBody(await ctx.body());
-    const opened = await openWall(ctx.db, person(ctx.db, b.user_id), b.pin);
+    // With BURROW_WALL_CHILD_NO_PIN=1, no PIN sent opens a child's own list only (openWallNoPin refuses anyone else).
+    const opened = b.pin === undefined || b.pin === null ? openWallNoPin(ctx.db, person(ctx.db, b.user_id)) : await openWall(ctx.db, person(ctx.db, b.user_id), b.pin);
     audit(ctx.db, { kind: 'anon', scopes: [] }, 'tasks.wall.open', String(b.user_id), { state: opened.state });
     return json(opened);
   }
@@ -406,11 +407,13 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     }).immediate());
   }
   if (ctx.subPath === '/koin/shop' && ctx.method === 'GET')
-    return json(wallShop(ctx.db, wallActor(ctx.db, ctx.req).user));
+    return json(wallShop(ctx.db, wallActor(ctx.db, ctx.req, { pinless: true }).user));
   const known = ctx.subPath === '/list' || ctx.subPath === '/touch' || ctx.subPath === '/close' || routes.some(r => r.method === ctx.method && matchPath(r.path, ctx.subPath));
   if (!known)
     return null;
-  let wall = wallActor(ctx.db, ctx.req);
+  // Her list, its ticks and steps also answer a session she opened with no PIN; the route checks below
+  // keep a non-parent session to /marks, /steps and reading, as before.
+  let wall = wallActor(ctx.db, ctx.req, { pinless: true });
   if (ctx.method === 'GET' && ctx.subPath === '/list')
     return json({ ...todayPayload(ctx.db, wall.user), parent: wall.parent, ...shopCount(ctx.db, wall.user) });
   if (ctx.method === 'POST' && ctx.subPath === '/touch') {
@@ -429,7 +432,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     throw forbidden('a parent opens the editing page');
   const bodyless=route.path==='/tasks/:id/archive'||route.path==='/tasks/:id/narration';
   const b = ctx.method === 'GET' ? {} : objectBody(await ctx.body({optional:bodyless}));
-  wall = wallActor(ctx.db, ctx.req);
+  wall = wallActor(ctx.db, ctx.req, { pinless: true });
   if (!wall.parent && typeof b.user_id === 'string' && b.user_id !== wall.user)
     throw forbidden('tick your own list');
   if (!wall.parent && !['/marks', '/steps'].includes(ctx.subPath) && ctx.method !== 'GET' && !ctx.subPath.endsWith('/narration'))
@@ -452,7 +455,8 @@ export const tasks: BurrowModule = { id: 'tasks', title: 'Tasks', nav: { label: 
   seedTasks(db);
 } }, { name: 'tasks/002_zone_mode.sql', sql: readFileSync(join(import.meta.dir, 'zone-schema.sql'), 'utf8') }, { name: 'tasks/003_zone_lock.sql', sql: readFileSync(join(import.meta.dir, 'zone-lock-schema.sql'), 'utf8') },
   // Burrow Koin (wall beats F9): the name held for it in server/modules/reserved-migrations.ts.
-  { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') }],
+  { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') },
+  { name: 'tasks/006_wall_pinless.sql', sql: readFileSync(join(import.meta.dir, 'wall-pinless-schema.sql'), 'utf8') }],
   // Burrow Koin's phone routes are served beside these but are not in `routes`, the list the wall's
   // proxy above searches, so none of them answers through /api/panel (koin-routes.ts, lock 1).
   routes: [...routes, ...koinRoutes], widget: ({ db, userId, today }) => {

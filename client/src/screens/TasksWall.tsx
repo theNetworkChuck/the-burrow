@@ -3,7 +3,7 @@ import { api, type TaskItem, type TasksBoard, type TasksKoinBoard, type TasksTod
 import { createWallIdleLock, wallSessionTransport, TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, type TaskPerson, type TaskTransport } from '../tasks-client.ts';
 import { wallAfterFace, wallAfterPin, wallLayer, zoneControls, zoneHouseLocked, zoneWallScreen, type WallState, type ZoneAction, type ZoneWallScreen } from '../zone-mode.ts';
 import { TasksBoardView } from './TasksBoard.tsx';
-import { TaskOverlay, TaskPin } from './TaskPin.tsx';
+import { TaskOpen, TaskOverlay, TaskPin } from './TaskPin.tsx';
 import { TaskRow } from './TaskList.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { taskTickKey, useTaskSpeaker } from './useTasks.ts';
@@ -19,7 +19,8 @@ import { TasksWallList } from './TasksWallList.tsx';
 import { TaskPersonMark } from './TaskMarks.tsx';
 import { houseTimeZone } from '../wall/home/header.ts';
 import '../tasks.css';
-type WallSession={token:string;parent:boolean;user:string};
+/** `pinless`: a child's own list opened with no PIN (BURROW_WALL_CHILD_NO_PIN); spending Koin asks for her PIN. */
+type WallSession={token: string; parent: boolean; user: string; pinless?: boolean};
 
 /**
  * One piece of the wall's task state (the board, or a girl's open list) and
@@ -73,7 +74,7 @@ export function KoinTabs({tab,onTab}:{tab:OpenListTab;onTab:(tab:OpenListTab)=>v
 /** On the wall her open list never scrolls: whole rows a page, and a word button to the next page (ISC-2).
  *  A task whose open steps make it taller than her sheet is paged by its steps, its own row on every page of it. */
 const OPEN_LIST_FIT:FitSelectors={item:'.tasks-entry, .tasks-part',label:'.tasks-part',group:':scope > section',part:'.tasks-step'};
-export function OpenWallList({session,person,request,left,onClose,onEdit,onMarked,onZoneStart,paged=false,koin}:{session:WallSession;person:TaskPerson;request:TaskTransport;left:number;onClose:()=>void;onEdit:()=>void;onMarked?:()=>void;onZoneStart?:()=>void;paged?:boolean;/** Her Burrow Koin from the board, for her card at the wall. */koin?:TasksKoinBoard|null}) {
+export function OpenWallList({session,person,request,left,onClose,onEdit,onMarked,onZoneStart,paged=false,koin,onPin}:{session:WallSession;person:TaskPerson;request:TaskTransport;left:number;onClose:()=>void;onEdit:()=>void;onMarked?:()=>void;onZoneStart?:()=>void;paged?:boolean;/** Her Burrow Koin from the board, for her card at the wall. */koin?:TasksKoinBoard|null;/** Her PIN, asked when a list opened without one wants to spend Koin. */onPin?:()=>void}) {
   const sheet=useRef<HTMLDivElement>(null),[page,setPage]=useState(0),fit=useFitRows(sheet,OPEN_LIST_FIT,paged,page),shownPage=Math.min(page,fit.pages-1);
   const [today,setToday]=useState<TasksToday|null>(null),[problem,setProblem]=useState(''),[,rerender]=useState(0);
   // How many things in the shop she can get now, as her list's last read said (WallListRead); a tick's answer does not carry it.
@@ -108,7 +109,7 @@ export function OpenWallList({session,person,request,left,onClose,onEdit,onMarke
     setTab(next);
   };
   const parentButtons=<>{session.parent?<button className="btn tasks-ground-button" onClick={onEdit}>Change family lists</button>:null}{session.parent&&onZoneStart?<button className="btn tasks-ground-button" onClick={onZoneStart}>Start zone mode</button>:null}</>;
-  const koinBody=tab==='koin'?<KoinStoryPage request={request} user={session.user} today={today?.day??''}/>:tab==='shop'?<KoinShopPage request={request} user={session.user} parent={session.parent}/>:null;
+  const koinBody=tab==='koin'?<KoinStoryPage request={request} user={session.user} today={today?.day??''}/>:tab==='shop'?<KoinShopPage request={request} user={session.user} parent={session.parent} onPin={session.pinless?onPin:undefined}/>:null;
   if(paged)return <section className="tasks-open twl-open"><header className="twl-bar">
     <button type="button" className="btn tasks-ground-button twl-close" onClick={onClose}><b>I’m done for now</b><small>and lock my list</small></button>
     <div className="twl-who"><TaskPersonMark id={person.id} name={person.name} size={84}/><div><h1 className="twl-title">{person.name}’s list</h1><p className="twl-when">{today?taskDayLabel(today.day):''}{today?' · ':''}locks by itself in <b>{left}s</b></p></div></div>
@@ -138,6 +139,7 @@ export function OpenWallList({session,person,request,left,onClose,onEdit,onMarke
  * board's rings follow (ISC-19).
  */
 export function TasksWall({initial,initialAsked=0,compact=false,onZoneScreen,hosted=false,zone:shared=null,focusPerson=null,onTicked}:{initial?:TasksBoard;/** When the panel read that brought `initial` was asked (answer-order.ts); absent, a later `initial` never replaces the board's own reads. */initialAsked?:number;compact?:boolean;onZoneScreen?:(kind:ZoneWallScreen['kind'])=>void;hosted?:boolean;/** The wall's own Zone Mode reader (ISC-192); given, the board runs no Zone Mode poll of its own. */zone?:ReturnType<typeof useZoneMode>|null;focusPerson?:string|null;onTicked?:()=>void}) {
+  const [upgrade,setUpgrade]=useState(false);
   const [board,setBoard]=useState<TasksBoard|null>(initial??null),[chosen,setChosen]=useState<TaskPerson|null>(()=>focusTarget(initial??null,focusPerson)),[parentEntry,setParentEntry]=useState<TaskPerson|undefined>();
   const [session,setSession]=useState<WallSession|null>(null),[edit,setEdit]=useState(false),[left,setLeft]=useState(60),[problem,setProblem]=useState('');
   // zoneParent: a parent's wall session that works the zone controls in the scoreboard's footer, with no overlay.
@@ -193,9 +195,13 @@ export function TasksWall({initial,initialAsked=0,compact=false,onZoneScreen,hos
         foot={{parent:zoneParent&&session?.parent?{name:parentEntry?.name??'A parent',left}:null,controls:zoneControls(zone.view,!!(zoneParent&&session?.parent)),busy:zoneBusy,problem:zoneProblem||(board?'':'Parent PINs open once the Tasks board answers.'),onAct:action=>{void zoneAct(action);},onParent,canUnlock:!!(zoneParent&&session?.parent&&zoneHouseLocked(zone.view)),onUnlock:()=>{void zoneAct('unlock');},canDone:!!(zoneParent&&session?.parent),onDone:id=>{void zoneAct({done:id});}}}/>
         :<TasksBoardView board={board!} compact={compact} clock={clock} onFace={onFace} onParent={onParent} fit={hosted}/>}
     </div>
-    {layer==='pin'&&chosen?<TaskPin key={`${chosen.id}:${parentEntry?.id??''}`} person={chosen} parentEntry={parentEntry} onBack={()=>setChosen(null)} onOpened={opened=>{current.current=opened;setSession(opened);const next=wallAfterPin(state,{parentEntry:!!parentEntry,parentSession:opened.parent,zoneOn});setZoneParent(next.zoneParent);if(next.zoneParent)setEdit(false);else setEdit(!!parentEntry);}}/>:null}
+    {layer==='pin'&&chosen?(()=>{const opened=(session:WallSession)=>{current.current=session;setSession(session);const next=wallAfterPin(state,{parentEntry:!!parentEntry,parentSession:session.parent,zoneOn});setZoneParent(next.zoneParent);if(next.zoneParent)setEdit(false);else setEdit(!!parentEntry);};
+      // A child's face opens her list with no PIN when the house allows it (the board says no_pin); a parent's always asks.
+      return board?.no_pin&&!parentEntry?<TaskOpen key={chosen.id} person={chosen} onBack={()=>setChosen(null)} onOpened={opened}/>:<TaskPin key={`${chosen.id}:${parentEntry?.id??''}`} person={chosen} parentEntry={parentEntry} onBack={()=>setChosen(null)} onOpened={opened}/>;})():null}
     {overlay&&session&&chosen?<TaskOverlay label={edit?'Change family lists':`${chosen.name}’s open list`} onClose={close}><div className="tasks-wall-work" onPointerDownCapture={touch} onPointerUpCapture={touch} onPointerMoveCapture={e=>{if(e.buttons)touch();}} onTouchMoveCapture={touch} onTouchEndCapture={touch} onKeyDownCapture={touch} onWheelCapture={touch}>
-      {edit&&session.parent?<><header className="tasks-edit-bar"><span className="tasks-lock">Locks in {left}s</span>{!zoneOn?<button className="btn tasks-ground-button" disabled={zoneBusy} onClick={()=>void zoneAct('start')}>Start zone mode</button>:null}<button className="btn tasks-ground-button" onClick={close}>Close family lists</button></header>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}{hosted?<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/></WallFit>:<TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/>}</>:<>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}<OpenWallList session={session} person={chosen} request={request} left={left} onClose={close} onEdit={()=>setEdit(true)} onMarked={()=>{tasks.mark();void tasks.read(true);zone.refresh();onTicked?.();}} onZoneStart={!zoneOn?()=>void zoneAct('start'):undefined} paged={hosted} koin={board?.lists.find(list=>list.id===chosen.id)?.koin}/></>}
+      {edit&&session.parent?<><header className="tasks-edit-bar"><span className="tasks-lock">Locks in {left}s</span>{!zoneOn?<button className="btn tasks-ground-button" disabled={zoneBusy} onClick={()=>void zoneAct('start')}>Start zone mode</button>:null}<button className="btn tasks-ground-button" onClick={close}>Close family lists</button></header>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}{hosted?<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/></WallFit>:<TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/>}</>:<>{zoneProblem?<p role="alert" className="tasks-message">{zoneProblem}</p>:null}<OpenWallList session={session} person={chosen} request={request} left={left} onClose={close} onEdit={()=>setEdit(true)} onMarked={()=>{tasks.mark();void tasks.read(true);zone.refresh();onTicked?.();}} onZoneStart={!zoneOn?()=>void zoneAct('start'):undefined} paged={hosted} koin={board?.lists.find(list=>list.id===chosen.id)?.koin} onPin={()=>setUpgrade(true)}/></>}
     </div></TaskOverlay>:null}
+    {/* Her PIN over her open list, when a list she opened without one wants to spend Koin; it replaces the session. */}
+    {upgrade&&session?.pinless&&chosen?<TaskPin person={chosen} onBack={()=>setUpgrade(false)} onOpened={opened=>{const old=current.current;current.current=opened;setSession(opened);setUpgrade(false);if(old)void api.tasksWall('/close',old.token,'DELETE').catch(()=>{});}}/>:null}
   </div>;
 }

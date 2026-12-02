@@ -1526,13 +1526,13 @@ export type TasksToday = { day: string; current_part: TaskPart; user_id: string;
  */
 export type TasksKoinBoard = { balance: number; waiting: number; newest: { seq: number; kind: 'earn'; amount: number } | null };
 /** `koin` is lane G's: absent until it ships, null for someone who does not earn. */
-export type TasksBoard = { day: string; current_part: TaskPart; lists: { id: string; name: string; glyph: string; items: (Omit<TaskItem, 'streak'> & { flame: boolean })[]; koin?: TasksKoinBoard | null }[] };
+export type TasksBoard = { day: string; current_part: TaskPart; /** A child opens her own list with no PIN (BURROW_WALL_CHILD_NO_PIN). */ no_pin?: boolean; lists: { id: string; name: string; glyph: string; items: (Omit<TaskItem, 'streak'> & { flame: boolean })[]; koin?: TasksKoinBoard | null }[] };
 export type TaskInput = { name: string; picture?: string; parts?: number; rule?: TaskRule | string; who?: string[]; mode?: 'each' | 'turns'; steps?: (string | { id: string; name: string })[]; habit?: boolean; worth?: number | null; start_person?: string };
 export type TaskMark = { task_id: string; user_id?: string; part?: TaskPart; day?: string; done: boolean };
 export type TaskPardon = { task_id: string; user_id: string; day: string };
 export type TaskSendBack = Omit<TaskMark, 'done'> & { step_id?: string; note?: string };
 export type TaskVoice = { state: string; tts_live: boolean; audio?: string; message?: string };
-export type TaskWallOpen = { state: 'open'; wall_session: string; expires_in: number; parent: boolean; user_id: string } | { state: 'wrong_pin' | 'wait'; wait_seconds: number };
+export type TaskWallOpen = { state: 'open'; wall_session: string; expires_in: number; parent: boolean; user_id: string; /** A child's own list opened with no PIN. */ pinless?: boolean } | { state: 'wrong_pin' | 'wait'; wait_seconds: number };
 
 export type TypingTier = 'home' | 'letters' | 'words' | 'sentences' | 'passages';
 export type TypingInput = 'keys' | 'glass';
@@ -3647,7 +3647,7 @@ export const api = {
   panelTasksToday: () => call<TasksBoard>('/api/panel/m/tasks/today'),
   /** The login-free wall reads the session; its controls go through `tasksWall` with a parent's wall session. */
   panelZoneMode: () => call<ZoneModeView>('/api/panel/m/tasks/zone-mode'),
-  openTasksWall: (user_id: string, pin: string) => call<TaskWallOpen>('/api/panel/m/tasks/open', {method:'POST',body:JSON.stringify({user_id,pin})}),
+  openTasksWall: (user_id: string, pin?: string) => call<TaskWallOpen>('/api/panel/m/tasks/open', {method:'POST',body:JSON.stringify(pin===undefined?{user_id}:{user_id,pin})}),
   // Callers hold the session only in page memory. This helper never persists it.
   tasksWall: <T,>(path: string, wall_session: string, method='GET', body?: unknown) => call<T>(`/api/panel/m/tasks${path}`, {method,headers:{...(body === undefined ? {} : {'content-type':'application/json'}),'X-Burrow-Wall-Session':wall_session},...(body === undefined ? {} : {body:JSON.stringify(body)})}),
   panelAddGroceryItem: (name: string, qty_note?: string) =>

@@ -7,14 +7,26 @@ import { TaskPersonMark } from './TaskMarks.tsx';
 export function TaskOverlay({children,onClose,label}:{children:ReactNode;onClose:()=>void;label:string}) {
   const root=useRef<HTMLDivElement>(null),close=useRef(onClose);close.current=onClose;
   useEffect(()=>{const opener=document.activeElement as HTMLElement|null;(root.current?.querySelector<HTMLElement>('button,input')??root.current)?.focus();
-    const focus=(event:FocusEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))root.current?.focus();};
+    // Focus inside another wall overlay (a PIN pad over an open list) is left there: two traps would pull it back and forth.
+    const focus=(event:FocusEvent)=>{if(event.target instanceof Element&&!root.current?.contains(event.target)&&!event.target.closest('.tasks-overlay'))root.current?.focus();};
     document.addEventListener('focusin',focus);return()=>{document.removeEventListener('focusin',focus);opener?.focus();};},[]);
   return <div className="tasks-overlay" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={root} onKeyDown={e=>{
     if(e.key==='Escape'){e.preventDefault();close.current();}
     if(e.key==='Tab'){const controls=Array.from(root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')??[]).filter(el=>el.getClientRects().length);const first=controls[0],last=controls.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===root.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===root.current)){e.preventDefault();first.focus();}}
   }}>{children}</div>;
 }
-export function TaskPin({person,parentEntry,onOpened,onBack}:{person:TaskPerson;parentEntry?:TaskPerson;onOpened:(session:{token:string;parent:boolean;user:string})=>void;onBack:()=>void}) {
+/**
+ * A child's own list opened with no PIN (the house set BURROW_WALL_CHILD_NO_PIN). While it opens the card says so;
+ * if the house will not open it that way, the PIN pad is shown as before.
+ */
+export function TaskOpen({person,onOpened,onBack}:{person:TaskPerson;onOpened:(session:{token: string; parent: boolean; user: string; pinless?: boolean})=>void;onBack:()=>void}) {
+  const [pad,setPad]=useState(false);
+  useEffect(()=>{let live=true;api.openTasksWall(person.id).then(response=>{if(!live){if(response.state==='open')void api.tasksWall('/close',response.wall_session,'DELETE').catch(()=>{});return;}
+    if(response.state==='open'){const key=response.wall_session;onOpened({token: key, parent: response.parent, user: response.user_id, pinless: !!response.pinless});}else setPad(true);},()=>{if(live)setPad(true);});return()=>{live=false;};},[person.id]);
+  if(pad)return <TaskPin person={person} onOpened={onOpened} onBack={onBack}/>;
+  return <TaskOverlay label={`${person.name}’s list`} onClose={onBack}><section className="card tasks-pin tasks-pin-card"><span className="tasks-pin-glyph" aria-hidden="true"><TaskPersonMark id={person.id} name={person.name} size={96}/></span><p role="status" className="tasks-meta">Opening {person.name}’s list…</p></section></TaskOverlay>;
+}
+export function TaskPin({person,parentEntry,onOpened,onBack}:{person:TaskPerson;parentEntry?:TaskPerson;onOpened:(session:{token: string; parent: boolean; user: string; pinless?: boolean})=>void;onBack:()=>void}) {
   const [pin,setPin]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[wait,setWait]=useState(0);
   const mounted=useRef(true),pending=useRef(false),deadline=useRef(0),pinRef=useRef('');
   useEffect(()=>{mounted.current=true;const timer=setInterval(()=>setWait(Math.max(0,Math.ceil((deadline.current-Date.now())/1000))),250);return()=>{mounted.current=false;clearInterval(timer);};},[]);

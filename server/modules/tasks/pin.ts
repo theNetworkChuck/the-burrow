@@ -94,10 +94,32 @@ export async function openWall(db: DB, user: string, pin: unknown) {
   }).immediate();
   return { state: 'open' as const, wall_session: token, expires_in: 60, parent, user_id: user };
 }
-export function wallActor(db: DB, req: Request): {
+/** Whether a child may open her own list at the wall with no PIN (BURROW_WALL_CHILD_NO_PIN=1). Off by default. */
+export function childNoPin(): boolean {
+  return ['1', 'true', 'yes'].includes((process.env.BURROW_WALL_CHILD_NO_PIN ?? '').trim().toLowerCase());
+}
+/**
+ * A child's own list opened with no PIN, when the house has switched that on (childNoPin). The session row is
+ * marked `pinless`, and wallActor admits it only where a caller says so: her list, its ticks and steps, and
+ * reading her shop. Spending, the parents' editor, calendar adds and every other wall write still need a PIN.
+ */
+export function openWallNoPin(db: DB, user: string) {
+  if (!childNoPin()) throw badRequest('a PIN is four digits');
+  const target = getUser(db, person(db, user));
+  if (!target || target.disabled_at || target.role !== 'member')
+    throw forbidden('open this list with a PIN');
+  const fresh = crypto.randomUUID() + crypto.randomUUID();
+  db.transaction(() => {
+    db.query('DELETE FROM tasks_wall_sessions WHERE expires_at<=?').run(Date.now());
+    db.query('INSERT INTO tasks_wall_sessions(token_hash,user_id,by_person,parent,expires_at,pinless) VALUES (?,?,?,0,?,1)').run(sha256(fresh), user, user, Date.now() + IDLE_MS);
+  }).immediate();
+  return { state: 'open' as const, wall_session: fresh, expires_in: 60, parent: false, user_id: user, pinless: true };
+}
+export function wallActor(db: DB, req: Request, opts: { pinless?: boolean } = {}): {
   actor: Actor;
   user: string;
   parent: boolean;
+  pinless: boolean;
 } {
   const token = req.headers.get('x-burrow-wall-session');
   if (!token || token.length > 200)
@@ -108,15 +130,19 @@ export function wallActor(db: DB, req: Request): {
     by_person: string;
     parent: number;
     expires_at: number;
+    pinless: number;
   }, [
     string
   ]>('SELECT * FROM tasks_wall_sessions WHERE token_hash=?').get(hash);
   if (!row || row.expires_at <= Date.now())
     throw new HttpError(403, 'open your list with your PIN');
+  const pinless = !!row.pinless;
+  if (pinless && !opts.pinless)
+    throw forbidden('use your PIN for this');
   const actor = getUser(db, row.by_person), target = getUser(db, row.user_id);
   if (!actor || actor.disabled_at || actor.role === 'guest' || !target || target.disabled_at || target.role === 'guest' || (row.parent && actor.role !== 'admin'))
     throw forbidden('open your list again');
   if (req.method !== 'GET' && req.method !== 'HEAD')
     db.query('UPDATE tasks_wall_sessions SET expires_at=? WHERE token_hash=?').run(Date.now() + IDLE_MS, hash);
-  return { actor: { kind: 'user', user: actor, scopes: [] }, user: row.user_id, parent: !!row.parent };
+  return { actor: { kind: 'user', user: actor, scopes: [] }, user: row.user_id, parent: !!row.parent, pinless };
 }

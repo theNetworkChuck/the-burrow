@@ -27,10 +27,12 @@ type Answered = WallShop['answered'][number];
 const PURSE_PX = 120, PRIZE_PX = 104, PRICE_PX = 40;
 
 /** The page as drawn: pure, so a test renders every state. */
-export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, onPage, onSheet, kit = KIT }: {
+export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, onPage, onSheet, onPin, kit = KIT }: {
   shop: WallShop; page: number; line: string; sheet: Answered | null; asking: string | null;
   /** False for a parent's PIN opening her list: only her own PIN asks. */
   canAsk: boolean;
+  /** Her list was opened with no PIN: one button asks for her PIN, then she can ask for things. */
+  onPin?: () => void;
   onAsk: (id: string) => void; onPage: (page: number) => void; onSheet: () => void;
   /** The kit's lists: KIT on the wall, a test's own lists in a test. */
   kit?: KitLists;
@@ -80,7 +82,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
             ))}
           </ul>
         ) : <p className="koin-quiet">The shop is empty for now. Mom and Dad fill it on their phones.</p>}
-        {!canAsk ? <p className="koin-quiet">Ask with your own PIN.</p> : null}
+        {onPin ? <button type="button" className="btn koin-ask koin-pin" onClick={onPin}>Use my PIN to get things</button> : !canAsk ? <p className="koin-quiet">Ask with your own PIN.</p> : null}
         {pages > 1 ? (
           <nav className="koin-pages" aria-label="Pages of the shop">
             <button type="button" className="btn btn-quiet" disabled={shown === 0} onClick={() => onPage(shown - 1)}>Back a page</button>
@@ -105,7 +107,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
 }
 
 /** The shop, read and asked through her wall session. `parent`: a parent's PIN opened her list, so nothing is asked. */
-export function KoinShopPage({ request, user, parent }: { request: TaskTransport; user: string; parent: boolean }) {
+export function KoinShopPage({ request, user, parent, onPin }: { request: TaskTransport; user: string; parent: boolean; /** Her list was opened with no PIN: asking needs her PIN first. */ onPin?: () => void }) {
   const [shop, setShop] = useState<WallShop | null>(null), [problem, setProblem] = useState(''), [line, setLine] = useState('');
   const [page, setPage] = useState(0), [asking, setAsking] = useState<string | null>(null), [sheet, setSheet] = useState<Answered | null>(null);
   const live = useRef(true);
@@ -142,6 +144,6 @@ export function KoinShopPage({ request, user, parent }: { request: TaskTransport
     }
   };
   if (!shop) return <p role="status" className="tasks-message">{problem || 'Opening the shop…'}</p>;
-  return <KoinShopView shop={shop} page={page} line={line} sheet={sheet} asking={asking} canAsk={!parent}
+  return <KoinShopView shop={shop} page={page} line={line} sheet={sheet} asking={asking} canAsk={!parent && !onPin} onPin={parent ? undefined : onPin}
     onAsk={(id) => void ask(id)} onPage={setPage} onSheet={() => { if (sheet) markAnswerShown(user, sheet.seq); setSheet(unseenAnswer(shop.answered, [...shownAnswers(user), ...(sheet ? [sheet.seq] : [])])); }} />;
 }
