@@ -26,6 +26,7 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
+import { setWallBirthday } from './celebrate.ts';
 import './wall.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
@@ -194,6 +195,7 @@ function WallStage() {
     apply: (next, asked) => {
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
+      setWallBirthday(!!next.blocks.tasks?.birthday);
     },
     now: Date.now,
     onHeard: setHeardAt,

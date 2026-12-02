@@ -31,6 +31,10 @@ import { tapPoint, type TapPoint } from '../tick.ts';
 import { fitPageWords, useFitRows, type FitSelectors } from '../wall/views/fit-rows.ts';
 import { KitPicture } from '../wall/kit/KitPicture.tsx';
 import { TaskPersonMark, TaskPictureMark } from './TaskMarks.tsx';
+import { celebrate, celebrateOnce, seasonPieces, wallBirthday } from '../wall/celebrate.ts';
+import { playChime, primeChime } from '../wall/chime.ts';
+import { kitPicture } from '../wall/kit/kit.ts';
+import { taskPicture } from '../../../shared/tasks-pictures.ts';
 import './tasks-wall-list.css';
 
 export type TasksWallListProps = {
@@ -384,12 +388,13 @@ export function TasksWallList({ person, today, koin, canGet, saving, onMark, onH
       prevDone.current = new Map(today.items.map((entry) => [taskKey(entry), entry.done]));
       return;
     }
-    const earnedKeys: string[] = [];
+    const earnedKeys: string[] = [], tickedKeys: string[] = [];
     for (const entry of today.items) {
       const key = taskKey(entry);
       const wasDone = prevDone.current.get(key) ?? false;
       if (!wasDone && entry.done) {
         const tapped = pendingTaps.current.get(key);
+        if (tapped && tapped.size > 0) tickedKeys.push(key);
         if (tapped && tapped.size > 0 && taskPays(entry) !== null) earnedKeys.push(key);
         pendingTaps.current.delete(key);
       } else if (!entry.done) {
@@ -403,6 +408,22 @@ export function TasksWallList({ person, today, koin, canGet, saving, onMark, onH
       }
     }
     prevDone.current = new Map(today.items.map((entry) => [taskKey(entry), entry.done]));
+    // When her own tick on this wall finished her day, the whole wall celebrates (once a day for her on this wall),
+    // after her coins land, or 350 ms after the tick when nothing pays.
+    if (root.current && tickedKeys.length && allDone(today)) {
+      const host = root.current, flies = earnedKeys.length > 0 && !!koin && !stillMotion();
+      const stage = host.closest<HTMLElement>('[data-wall="stage"]') ?? host;
+      const pictures = [...new Set(today.items.map((item) => kitPicture('task', taskPicture(item.picture, item.name))?.src).filter((src): src is string => !!src))];
+      const mark = host.querySelector('.twl-bigring')?.querySelector('.tasks-person-mark');
+      // A copy of her face for the celebration; a host without cloneNode (a test's small DOM) celebrates without it.
+      const face = typeof mark?.cloneNode === 'function' ? mark.cloneNode(true) as Element : undefined;
+      const day = today.day;
+      window.setTimeout(() => {
+        if (!celebrateOnce(person.id, day)) return;
+        playChime();
+        celebrate(stage, { name: person.name, colour: null, pictures, face: face ?? null, season: seasonPieces(day, wallBirthday()) });
+      }, flies ? LAST_LANDS + 100 : 350);
+    }
     if (!earnedKeys.length) return;
     const now = performance.now(), still = stillMotion();
     earnedAt.current = now;
@@ -459,6 +480,8 @@ export function TasksWallList({ person, today, koin, canGet, saving, onMark, onH
   useEffect(() => { if (!holding) setDoorCount(canGet); }, [canGet, holding]);
   const mark: TasksWallListProps['onMark'] = (item, step, at) => {
     const key = taskKey(item);
+    // A tick may finish her day; its tap is the one iOS lets the celebration's chime use.
+    if (!item.done) primeChime();
     if (item.done) {
       pendingTaps.current.delete(key);
     } else if (!step) {

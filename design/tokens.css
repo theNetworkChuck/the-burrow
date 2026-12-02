@@ -121,6 +121,16 @@
   --kit-koin-2:     #f3e2b0;               /* and its foot */
   --kit-koin-edge:  rgba(115,86,20,.18);   /* the pill's pressed lip */
   --kit-ring-dark:  #5a4310;               /* a face ring's outer keyline */
+  /* The all-done celebration's seasonal pictures (client/src/wall/celebrate.ts), the same in every look. */
+  --season-ink:    #3a2a14;
+  --season-orange: #e8822a;
+  --season-leaf:   #d0612a;
+  --season-green:  #2f7d45;
+  --season-brown:  #7a4e2a;
+  --season-red:    #d1343f;
+  --season-pink:   #f29ab8;
+  --season-sky:    #8fd0ee;
+  --season-cream:  #fff6e2;
   /* The Daily Burrow's newsprint (approved mockup beats-3): its own paper and ink, the same in every look. */
   --news-paper:   #f6ecd4;
   --news-paper-2: #efe2c3;                 /* the back of a turning page */

@@ -335,7 +335,12 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+/** Whether one of the family has a birthday on this house day, so the wall's celebration brings cake. */
+function birthdayOn(db: DB, day: string): boolean {
+  // guests: already filters guests: SQL role clause, and no name is read
+  return !!db.query<{ one: number }, [string]>("SELECT 1 AS one FROM users WHERE role <> 'guest' AND disabled_at IS NULL AND substr(birthday, 6, 5) = ?").get(day.slice(5));
+}
+function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), birthday: birthdayOn(db, day), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));

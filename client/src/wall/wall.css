@@ -422,3 +422,33 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 }
 @keyframes wall-turn { to { transform: rotate(360deg); } }
 @keyframes wall-shine { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--line) 12%, transparent); } }
+
+/* A child's all-done moment over the whole stage (celebrate.ts). The dim is the theme's own backdrop at 0.85; the
+   words sit on it in the ground's light ink. Pieces start just below the bottom edge; only their transform and
+   opacity animate. A tap anywhere ends it. */
+.wall-celebrate { position: absolute; inset: 0; z-index: 95; overflow: hidden; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.wall-celebrate-dim { position: absolute; inset: 0; background-color: var(--backdrop); opacity: .85; }
+.wall-celebrate-piece { position: absolute; top: 100%; width: 72px; height: 72px; pointer-events: none; }
+.wall-celebrate-piece.is-star { fill: var(--kc, var(--gold)); stroke: var(--pat-glow-4); stroke-width: 3; stroke-linejoin: round; }
+.wall-celebrate-piece.is-star.is-gold { fill: var(--gold); }
+/* The season's pictures (celebrate.ts SEASON): flat fills with one ink outline, the same in every look. */
+.wall-celebrate-piece.is-season path { stroke: var(--season-ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.wall-celebrate-piece.is-season .s-orange { fill: var(--season-orange); }
+.wall-celebrate-piece.is-season .s-green { fill: var(--season-green); }
+.wall-celebrate-piece.is-season .s-brown { fill: var(--season-brown); }
+.wall-celebrate-piece.is-season .s-gold { fill: var(--gold); }
+.wall-celebrate-piece.is-season .s-red { fill: var(--season-red); }
+.wall-celebrate-piece.is-season .s-pink { fill: var(--season-pink); }
+.wall-celebrate-piece.is-season .s-sky { fill: var(--season-sky); }
+.wall-celebrate-piece.is-season .s-cream { fill: var(--season-cream); }
+.wall-celebrate-piece.is-season .s-leaf { fill: var(--season-leaf); }
+.wall-celebrate-piece.is-season .s-line { fill: none; }
+.wall-celebrate-piece.is-season .s-pink-line { stroke: var(--season-pink); stroke-width: 4; }
+.wall-celebrate-piece.is-season .s-snow { fill: none; stroke: var(--season-cream); stroke-width: 5; }
+.wall-celebrate-middle { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.wall-celebrate-grow { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.wall-celebrate-ring { position: relative; display: grid; place-items: center; width: 316px; height: 316px; margin-top: 60px; border-radius: 50%; background-color: var(--gold); box-shadow: 0 0 0 8px var(--surface); }
+.wall-celebrate-ring > .tasks-person-mark { width: 280px; height: 280px; font-size: 140px; }
+.wall-celebrate-ring > .twl-crown { position: absolute; left: 50%; top: -78px; width: 168px; height: 100px; margin-left: -84px; }
+.wall-celebrate-words { margin: 0; color: var(--on-bg); font: 600 80px/1.05 var(--display); letter-spacing: .02em; text-align: center; text-shadow: 0 3px 0 var(--bg); }
+.wall-celebrate-words > small { display: block; margin-top: 14px; color: var(--on-bg); font: 400 40px/1.2 var(--body); letter-spacing: 0; }
