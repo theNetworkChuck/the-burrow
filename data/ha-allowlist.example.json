@@ -1,0 +1,15 @@
+{
+  "entities": {
+    "light.kitchen": ["turn_on", "turn_off"],
+    "light.living_room": ["turn_on", "turn_off"],
+    "light.porch": ["turn_on", "turn_off"],
+    "media_player.living_room": ["media_play_pause", "media_next_track", "volume_set", "volume_mute"],
+    "weather.forecast_home": ["get_forecasts"],
+    "script.dinner_bell": ["turn_on"],
+    "lock.front_door": [],
+    "binary_sensor.garage_door": [],
+    "alarm_control_panel.home": []
+  },
+  "volumeMost": 0.4,
+  "registries": false
+}

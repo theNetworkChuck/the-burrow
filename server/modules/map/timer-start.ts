@@ -45,6 +45,7 @@ import type { DB } from '../../db.ts';
 import { currentHomeAssistant } from '../../ha.ts';
 import { badRequest, json, notFound } from '../../lib/http.ts';
 import { inNets } from '../../lib/nets.ts';
+import { houseAllowlistActive } from '../../lib/house-allowlist.ts';
 import type { PanelAnswer } from '../../lib/lane-seams.ts';
 import type { PanelApiCtx } from '../../module.ts';
 
@@ -286,7 +287,8 @@ export function createTimerStartApi(deps: TimerStartDeps): (ctx: PanelApiCtx) =>
 /** The house's sender for this door, wired to HomeAssistantClient.timerIntent. */
 export const timerIntentSender = (): TimerIntentSender | null => {
   const house = currentHomeAssistant();
-  return house ? (body, signal) => house.timerIntent(body, signal) : null;
+  // The allowlist never lets an intent out, so with it on the wall keeps its own timers.
+  return house && !houseAllowlistActive() ? (body, signal) => house.timerIntent(body, signal) : null;
 };
 
 /** The wall satellite's Home Assistant device id, from the server's setting; null when unset or malformed. */
@@ -303,7 +305,7 @@ export const standaloneTimers = new Map<
 >();
 
 export function isStandaloneTimers(): boolean {
-  if (currentHomeAssistant() && wallSatellite()) return false;
+  if (currentHomeAssistant() && wallSatellite() && !houseAllowlistActive()) return false;
   if (process.env.NODE_ENV === 'test' && process.env.BURROW_DEMO_MODE === undefined) return false;
   return true;
 }

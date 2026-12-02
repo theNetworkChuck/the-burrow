@@ -1,5 +1,6 @@
 import { HttpError } from './lib/http.ts';
 import { musicIdType } from './lib/music-identity.ts';
+import { environmentHouseGate, type HouseGate } from './lib/house-allowlist.ts';
 import { isTimerIntent, type TimerIntent } from './modules/map/timer-start.ts';
 
 export const HA_ENTITY_COOLDOWN_MS = 1_500;
@@ -133,7 +134,14 @@ export type HACommandResult = { ok: true; state?: HAState } | HACommandRefusal;
 type TimerHandle = unknown;
 type WebSocketConstructor = new (url: string | URL, protocols?: string | string[]) => WebSocket;
 
+/** A request the client's allowlist refused: it never left the Burrow. */
+export class HAGateRefused extends Error {
+  constructor() { super('That is not on the Home Assistant allowlist.'); }
+}
+
 export type HAClientOptions = {
+  /** The allowlist this client may not step outside (server/lib/house-allowlist.ts); none by default. */
+  gate?: HouseGate;
   fetch?: typeof fetch;
   WebSocket?: WebSocketConstructor;
   now?: () => number;
@@ -255,6 +263,7 @@ export class HomeAssistantClient {
   private readonly clearTimeoutFn: (handle: TimerHandle) => void;
   private readonly setIntervalFn: (callback: () => void, delay: number) => TimerHandle;
   private readonly clearIntervalFn: (handle: TimerHandle) => void;
+  private readonly gate: HouseGate | undefined;
   private cache = new Map<string, HAState>();
   private readonly entityCommands = new Map<string, number>();
   private readonly actorCommands = new Map<string, number[]>();
@@ -294,6 +303,7 @@ export class HomeAssistantClient {
 
     this.authority = parsed.origin;
     this.token = token;
+    this.gate = options.gate;
     this.fetchFn = options.fetch ?? fetch;
     this.WebSocketCtor = options.WebSocket ?? WebSocket;
     this.now = options.now ?? Date.now;
@@ -432,6 +442,10 @@ export class HomeAssistantClient {
       };
     }
 
+    // A call off the allowlist is refused before it takes a slot or leaves.
+    if (this.gate && !this.gate.request('POST', `/api/services/${domain}/${service}`, { ...opts?.data, entity_id: entityId })) {
+      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    }
     const refused = this.reserveCommands(actor, [entityId], opts?.momentary === true);
     if (refused) return refused;
     const momentary = opts?.momentary === true;
@@ -593,6 +607,7 @@ export class HomeAssistantClient {
   }
 
   private async registryRequest(type: 'config/entity_registry/list_for_display' | 'config/device_registry/list'): Promise<unknown> {
+    if (this.gate && !this.gate.socket(JSON.stringify({ id: 0, type }))) throw new HAGateRefused();
     // Bootstrap may have returned just before the socket's subscription acknowledgement.
     for (let n = 0; n < 50 && this.activeSubscriptionId === undefined && !this.stopped; n++) await new Promise(resolve => setTimeout(resolve, 20));
     if (!this.socket || this.activeSubscriptionId === undefined || this.stopped) throw new Error('House registries need the connected house socket.');
@@ -600,7 +615,7 @@ export class HomeAssistantClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.registryRequests.delete(id); reject(new Error('House registry read timed out.')); }, 3000);
       this.registryRequests.set(id, { resolve, reject, timer });
-      this.socket!.send(JSON.stringify({ id, type }));
+      this.send(this.socket!, { id, type });
     });
   }
 
@@ -680,6 +695,7 @@ export class HomeAssistantClient {
   }
 
   private cacheState(state: HAState): void {
+    if (this.gate && !this.gate.entity(state.entity_id)) return;
     this.entityEpochs.set(state.entity_id, ++this.stateEpoch);
     this.cache.set(state.entity_id, state);
   }
@@ -743,6 +759,7 @@ export class HomeAssistantClient {
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {
+    if (this.gate && !this.gate.request(init.method ?? 'GET', path, init.body ?? null)) throw new HAGateRefused();
     const headers = new Headers(init.headers);
     headers.set('authorization', `Bearer ${this.token}`);
     return this.fetchFn(this.endpoint(path), {
@@ -762,7 +779,8 @@ export class HomeAssistantClient {
     if (!Array.isArray(states)) throw new Error('Home Assistant states response was not an array');
     const nextCache = new Map<string, HAState>();
     for (const state of states) {
-      if (state && typeof state.entity_id === 'string' && typeof state.state === 'string' && state.attributes && typeof state.attributes === 'object' && !Array.isArray(state.attributes)) nextCache.set(state.entity_id, state);
+      if (state && typeof state.entity_id === 'string' && typeof state.state === 'string' && state.attributes && typeof state.attributes === 'object' && !Array.isArray(state.attributes)
+        && (!this.gate || this.gate.entity(state.entity_id))) nextCache.set(state.entity_id, state);
     }
     if (
       this.stopped
@@ -814,7 +832,7 @@ export class HomeAssistantClient {
       }
 
       if (message.type === 'auth_required') {
-        socket.send(JSON.stringify({ type: 'auth', access_token: this.token }));
+        this.send(socket, { type: 'auth', access_token: this.token });
         return;
       }
 
@@ -826,11 +844,11 @@ export class HomeAssistantClient {
         this.subscriptionId += 1;
         this.pendingSubscriptionId = this.subscriptionId;
         this.startSubscriptionAckTimeout(socket, this.subscriptionId);
-        socket.send(JSON.stringify({
+        this.send(socket, {
           id: this.subscriptionId,
           type: 'subscribe_events',
           event_type: 'state_changed',
-        }));
+        });
         return;
       }
 
@@ -897,6 +915,7 @@ export class HomeAssistantClient {
         && typeof message.event.data?.entity_id === 'string'
       ) {
         const { entity_id: entityId, new_state: newState } = message.event.data;
+        if (this.gate && !this.gate.entity(entityId)) return;
         this.stateEpoch += 1;
         this.entityEpochs.set(entityId, this.stateEpoch);
         if (newState && newState.entity_id === entityId && typeof newState.state === 'string' && newState.attributes && typeof newState.attributes === 'object') this.cache.set(entityId, newState);
@@ -905,6 +924,13 @@ export class HomeAssistantClient {
     };
     socket.onerror = () => this.disconnectSocket(socket);
     socket.onclose = () => this.disconnectSocket(socket);
+  }
+
+  /** Every socket message leaves through here, so the gate sees each one. */
+  private send(socket: WebSocket, message: Record<string, unknown>): void {
+    const text = JSON.stringify(message);
+    if (this.gate && !this.gate.socket(text)) throw new HAGateRefused();
+    socket.send(text);
   }
 
   private disconnectSocket(socket: WebSocket): void {
@@ -953,7 +979,7 @@ export class HomeAssistantClient {
         this.disconnectSocket(socket);
       }, HA_HEARTBEAT_TIMEOUT_MS);
       this.heartbeatTimeoutTimer = deadline;
-      try { socket.send(JSON.stringify({ id: pingId, type: 'ping' })); }
+      try { this.send(socket, { id: pingId, type: 'ping' }); }
       catch { this.disconnectSocket(socket); }
     }, HA_HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer = handle;
@@ -1076,7 +1102,8 @@ export async function sharedHomeAssistant(signal?: AbortSignal): Promise<HomeAss
   let client = environmentHomeAssistant;
   let start = environmentHomeAssistantStart;
   if (!client || !start) {
-    const fresh = new HomeAssistantClient(baseUrl, token);
+    // With BURROW_HASS_ALLOWLIST set, the environment's client is held to that file.
+    const fresh = new HomeAssistantClient(baseUrl, token, { gate: environmentHouseGate() });
     client = fresh;
     environmentHomeAssistant = fresh;
     start = fresh.start().catch(() => {
