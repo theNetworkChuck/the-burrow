@@ -838,7 +838,7 @@ describe('marks: today, the past, several days and the two calendars, never by c
   });
 
   test('marks: Dad\'s work carries a briefcase on its lines, the DAD mark on its bars, and the key says so in words', () => {
-    expect(html).toMatch(/<div class="wall-month-chip is-work" data-month-chip=""><span><time>1 PM<\/time><svg class="wall-month-case"[^>]*role="img"[^>]*aria-label="Dad&#x27;s work"/);
+    expect(html).toMatch(/<div class="wall-month-chip is-work" data-month-chip=""><span data-fit-box=""><time>1 PM<\/time><svg class="wall-month-case"[^>]*role="img"[^>]*aria-label="Dad&#x27;s work"/);
     expect(html).toContain('Dad’s work</span>');
     expect(html).toContain('>Family</span>');
     expect(html).toContain('All day, or several days');
@@ -1313,8 +1313,8 @@ test('range: a timed event a week or longer names both its dates on its tile and
   ]);
   // The tile and the card draw the dates beside the day's own time, and the card keeps them when the event is next up.
   const tile = renderToStaticMarkup(createElement(WallMonth, { model: model(data), data, kept: null, failed: false, now: NOW, visible: false }));
-  expect(tile).toContain('<div class="wall-month-chip has-dates" data-month-chip=""><span><time>6 PM</time> <time class="wall-month-dates">25 Nov–3 Dec</time> Camp</span>');
-  expect(tile).toContain('<time>25 Nov–3 Dec</time>Camp');
+  expect(tile).toContain('<div class="wall-month-chip has-dates" data-month-chip=""><span data-fit-box=""><time>6 PM</time> <time class="wall-month-dates">25 Nov–3 Dec</time> <span>Camp</span></span>');
+  expect(tile).toContain('<time>25 Nov–3 Dec</time><span>Camp</span>');
   const first = dayCard('2026-11-25', data, null, Date.parse('2026-11-25T18:00:00Z'), false);
   expect(first.rows[0]!.next).toBe(true);
   const sheet = renderToStaticMarkup(createElement(WallDaySheet, { card: first, mark: 'DAD', onClose: () => undefined }));

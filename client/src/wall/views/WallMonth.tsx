@@ -18,6 +18,8 @@ import { EventPeople } from '../people/EventPeople.tsx';
 import { EventRings } from '../people/EventRings.tsx';
 import { facesChosen, useWallPeople } from '../people/faces.tsx';
 import { eventFaces } from '../people/match.ts';
+import { colourStyle, eventColour, shortTitle } from '../people/colour.ts';
+import { FitWords } from './FitWords.tsx';
 import { DayForecast } from '../weather/DayForecast.tsx';
 import {
   capLanes,
@@ -144,16 +146,27 @@ function MonthFaces({ title, work, model, size }: { title: string; work: boolean
   return <EventRings faces={eventFaces(title, people, work ? model.workPerson : null)} size={size} />;
 }
 
+/**
+ * An event's colour (its first person's) and its words. Once faces are on, the title loses the
+ * "Name:" the face and the colour already say.
+ */
+function useEventLook(title: string, work: boolean, model: MonthModel) {
+  const people = useWallPeople();
+  const colour = eventColour(eventFaces(title, people, work ? model.workPerson : null), people);
+  return { colour, words: facesChosen(people) ? shortTitle(title, people) : title };
+}
+
 function Chip({ chip, work, model }: { chip: MonthChip; work: string; model: MonthModel }) {
   const owner = workOwner(work);
+  const look = useEventLook(chip.title, chip.work, model);
   return (
-    <div className={`wall-month-chip${chip.work ? ' is-work' : ''}${chip.done ? ' is-done' : ''}${chip.dates ? ' has-dates' : ''}`} data-month-chip="">
-      <span>
+    <div className={`wall-month-chip${chip.work ? ' is-work' : ''}${chip.done ? ' is-done' : ''}${chip.dates ? ' has-dates' : ''}`} data-month-chip="" style={colourStyle(look.colour)}>
+      <span data-fit-box="">
         <time>{chip.time}</time>
         {/* Real spaces either side of the dates, so the line breaks between words, never inside the title. */}
         {chip.dates ? <>{' '}<time className="wall-month-dates">{chip.dates}</time>{' '}</> : null}
         {chip.work ? <WorkCase label={owner ? `${owner}'s work` : 'Work'} /> : null}
-        {chip.title}
+        <FitWords text={look.words} />
       </span>
       <MonthFaces title={chip.title} work={chip.work} model={model} size="chip" />
     </div>
@@ -163,12 +176,13 @@ function Chip({ chip, work, model }: { chip: MonthChip; work: string; model: Mon
 function Bar({ bar, mark, model }: { bar: MonthBar; mark: string; model: MonthModel }) {
   const cls = ['wall-month-bar', bar.past ? 'is-past' : bar.work ? 'is-work' : 'is-family', bar.startsHere ? '' : 'runs-in', bar.endsHere ? '' : 'runs-on']
     .filter(Boolean).join(' ');
+  const look = useEventLook(bar.title, bar.work, model);
   return (
-    <div className={cls} data-month-bar={bar.id} style={{ gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 2 }}>
+    <div className={cls} data-month-bar={bar.id} style={colourStyle(look.colour, { gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 2 })}>
       {bar.startsHere ? null : <Arrow way="left" />}
       {bar.work ? <b className="wall-month-tag">{mark}</b> : null}
-      <span className="wall-month-bar-title">
-        {bar.title}
+      <span className="wall-month-bar-title" data-fit-box="">
+        <FitWords text={look.words} />
         {bar.range ? <span className="wall-month-range"> · {bar.range}</span> : null}
       </span>
       {bar.startsHere ? <MonthFaces title={bar.title} work={bar.work} model={model} size="chip" /> : null}
