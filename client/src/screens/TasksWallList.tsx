@@ -351,7 +351,32 @@ export function flyCoins(root: HTMLElement, key: string, coins: (HTMLSpanElement
   return done;
 }
 
-export function TasksWallList({ person, today, koin, canGet, saving, onMark, onHear, onShop }: TasksWallListProps) {
+/** How long a ticked task keeps its place before the list puts done tasks last again. */
+export const WALL_TICK_HOLD_MS = 4000;
+/**
+ * Her list in the order it was drawn while a tick is fresh: a ticked row stays where her finger was for
+ * WALL_TICK_HOLD_MS after her last tap, so a second "did it work?" tap lands on the same task, not the one
+ * that slid under it. Then the server's order (done last) comes back. Rows new to the list go at the end.
+ */
+export function heldOrder(items: readonly TaskItem[], drawn: readonly string[]): TaskItem[] {
+  const at = new Map(drawn.map((key, index) => [key, index]));
+  return [...items].sort((a, b) => (at.get(taskKey(a)) ?? Infinity) - (at.get(taskKey(b)) ?? Infinity));
+}
+function useHeldOrder(served: TasksToday): { today: TasksToday; hold: () => void } {
+  const [until, setUntil] = useState(0);
+  const drawn = useRef<string[]>([]);
+  const today = useMemo(() => (until > 0 && drawn.current.length ? { ...served, items: heldOrder(served.items, drawn.current) } : served), [served, until]);
+  useEffect(() => { drawn.current = today.items.map(taskKey); }, [today]);
+  useEffect(() => {
+    if (!until) return;
+    const timer = window.setTimeout(() => setUntil(0), Math.max(0, until - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [until]);
+  return { today, hold: () => setUntil(Date.now() + WALL_TICK_HOLD_MS) };
+}
+
+export function TasksWallList({ person, today: served, koin, canGet, saving, onMark, onHear, onShop }: TasksWallListProps) {
+  const { today, hold } = useHeldOrder(served);
   const { first, pages } = useMemo(() => wallListPages(today), [today]);
   const [chosen, setChosen] = useState<TaskPart | null>(null);
   const shown = pages.find((page) => page.part === chosen) ?? pages.find((page) => page.part === first) ?? null;
@@ -470,6 +495,7 @@ export function TasksWallList({ person, today, koin, canGet, saving, onMark, onH
       set.add(step);
       pendingTaps.current.set(key, set);
     }
+    hold();
     onMark(item, step, at);
   };
   const choose = (part: TaskPart) => { setChosen(part); setRowPage(0); };
