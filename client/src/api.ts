@@ -1514,6 +1514,8 @@ export type TaskItem = {
   done: boolean; state: 'done' | 'sent_back' | 'to_do';
   steps: { id: string; name: string; done: boolean }[]; note: string | null;
   habit: boolean; streak: number | null; your_turn: boolean; repeat: string;
+  /** Anyone on its list may do it; once one does, it leaves the others' lists. */
+  anyone?: boolean;
   /** What a tick pays her now in whole Burrow Koin (wall beats F9, ISC-121); null when it pays nothing or she does not earn. Her own list only, never the board. */
   pays?: number | null;
   /** A habit another module keeps (the Remembrall task): it ticks itself, and tapping it opens this page. */
@@ -1527,7 +1529,7 @@ export type TasksToday = { day: string; current_part: TaskPart; user_id: string;
 export type TasksKoinBoard = { balance: number; waiting: number; newest: { seq: number; kind: 'earn'; amount: number } | null };
 /** `koin` is lane G's: absent until it ships, null for someone who does not earn. */
 export type TasksBoard = { day: string; current_part: TaskPart; lists: { id: string; name: string; glyph: string; items: (Omit<TaskItem, 'streak'> & { flame: boolean })[]; koin?: TasksKoinBoard | null }[] };
-export type TaskInput = { name: string; picture?: string; parts?: number; rule?: TaskRule | string; who?: string[]; mode?: 'each' | 'turns'; steps?: (string | { id: string; name: string })[]; habit?: boolean; worth?: number | null; start_person?: string };
+export type TaskInput = { name: string; picture?: string; parts?: number; rule?: TaskRule | string; who?: string[]; mode?: 'each' | 'turns' | 'anyone'; steps?: (string | { id: string; name: string })[]; habit?: boolean; worth?: number | null; start_person?: string };
 export type TaskMark = { task_id: string; user_id?: string; part?: TaskPart; day?: string; done: boolean };
 export type TaskPardon = { task_id: string; user_id: string; day: string };
 export type TaskSendBack = Omit<TaskMark, 'done'> & { step_id?: string; note?: string };

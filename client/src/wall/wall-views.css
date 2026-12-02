@@ -419,3 +419,49 @@
    the heading and eight faces still make one page of the pane at its floor. */
 .wall-view .wall-pane .bread-panel .bread-face,
 .wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }
+
+/* Each child's column on FAMILY shows her routine for now. Round part-of-day buttons (the part's own picture at
+   64 px in an 84 px circle) turn the column to another part for half a minute; the part shown is pressed (gold
+   ring and fill), and a part all done wears a small tick. */
+.tasks-part-btns { display: flex; flex: none; gap: 14px; }
+.tasks-wall-hosted .tasks-part-btn.btn { position: relative; display: grid; place-items: center; width: 84px; min-width: 84px; height: 84px; min-height: 84px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background-color: var(--surface); }
+.tasks-wall-hosted .tasks-part-btn.btn[aria-pressed='true'] { border: 4px solid var(--gold); background-color: var(--surface-2); }
+.tasks-part-btn .twl-part-pic { pointer-events: none; }
+.tasks-part-btn:not([aria-pressed='true']) .twl-part-pic { opacity: .6; }
+.tasks-part-tick { position: absolute; right: -4px; bottom: -4px; width: 32px; height: 32px; border: 2px solid var(--surface); border-radius: 50%; background-color: var(--accent); }
+.tasks-part-tick::before { content: ""; position: absolute; left: 8px; top: 8px; width: 12px; height: 7px; border: solid var(--surface); border-width: 0 0 3px 3px; transform: rotate(-45deg); }
+.tasks-wall-hosted .tasks-board-card[data-routine] { gap: 16px; }
+
+/* FAMILY's columns: up for grabs first (gold), then one column per child. A child's header is one button, 152 px
+   tall: her face in a ring that fills as the part shown is done, her name, and "2/3"; the ring turns gold under the
+   crown once her whole day is done. A done row fills with the accent darkened toward the ink, so a light tick and
+   name read on it, and keeps its place. Where color-mix is missing the card keeps its cream and a done row the
+   darker gold. */
+.tasks-wall-hosted .tasks-grabs { background-image: linear-gradient(180deg, color-mix(in srgb, var(--gold) 14%, var(--surface)), color-mix(in srgb, var(--gold) 26%, var(--surface-2))); }
+.tasks-wall-hosted .tasks-col-head.btn, .tasks-wall-hosted .tasks-grabs-head { display: flex; flex: none; align-items: center; justify-content: start; gap: 24px; min-height: 152px; padding: 6px 0 14px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; color: var(--ink); text-align: start; }
+.tasks-col-ring { --p: 0; position: relative; display: grid; flex: none; place-items: center; width: 140px; height: 140px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-3) 0); }
+.tasks-col-ring[data-done] { background: var(--gold); }
+.tasks-col-ring > .twl-crown { position: absolute; left: 50%; top: -26px; z-index: 1; width: 84px; height: 50px; margin-left: -42px; }
+.tasks-col-words { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tasks-wall-hosted .tasks-col-name { font: 400 44px/1.1 var(--display); color: var(--ink); overflow-wrap: anywhere; }
+.tasks-col-count { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); font: 600 32px/1 var(--body); font-variant-numeric: tabular-nums; }
+.tasks-col-tick { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; background-color: var(--accent); }
+.tasks-grabs .tasks-col-tick { background-color: var(--gold-ink); }
+.tasks-col-tick::before { content: ""; position: absolute; left: 9px; top: 9px; width: 15px; height: 8px; border: solid var(--pat-glow-4); border-width: 0 0 4px 4px; transform: rotate(-45deg); }
+.tasks-grabs-pic { position: relative; display: grid; flex: none; place-items: center; width: 140px; height: 140px; border-radius: 50%; background-color: var(--surface); box-shadow: inset 0 0 0 6px var(--gold); }
+.tasks-grabs-star { position: absolute; right: -6px; bottom: -2px; width: 52px; height: 52px; background-color: var(--gold); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.tasks-wall-hosted .tasks-col .tasks-board-items { display: flex; flex-direction: column; gap: 10px; }
+.tasks-wall-hosted .tasks-col .tasks-board-row { flex-wrap: nowrap; padding: 6px 12px; border-radius: 18px; }
+.tasks-wall-hosted .tasks-col .tasks-board-row .tasks-name { overflow-wrap: anywhere; line-height: 1.15; }
+.tasks-wall-hosted .tasks-col .tasks-board-row.is-done { background-color: var(--gold-ink); background-color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+.tasks-wall-hosted .tasks-col .tasks-board-row.is-done .tasks-name { text-decoration: none; color: var(--pat-glow-4); }
+.tasks-wall-hosted .tasks-col .tasks-board-row.is-done .tasks-box { border-color: var(--pat-glow-4); background-color: transparent; color: var(--pat-glow-4); }
+.tasks-wall-hosted .tasks-col .tasks-board-row.is-done .tasks-flame { border-color: var(--pat-glow-4); color: var(--pat-glow-4); }
+.tasks-wall-hosted .tasks-grab.btn { width: auto; min-height: 84px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; text-transform: none; letter-spacing: 0; justify-content: start; }
+.tasks-grab-who { display: flex; flex: none; gap: 6px; margin-left: auto; }
+.tasks-wall-hosted .tasks-grabs-more { margin: 0; font-size: 24px; }
+/* Who is doing an up-for-grabs task: its picture, the question, a face (140 px) per child. */
+.tasks-grab-pick-pic .tasks-kit-img { display: block; width: 140px; height: 140px; }
+.tasks-grab-pick-q { margin: 0; color: var(--ink); font: 400 40px/1.15 var(--display); text-align: center; text-wrap: balance; }
+.tasks-grab-pick-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 36px; }
+.tasks-wall-hosted .tasks-grab-face.btn { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 180px; padding: 12px; border: 0; border-radius: 24px; background: none; color: var(--ink); font: 400 34px/1.1 var(--display); text-transform: none; letter-spacing: 0; }

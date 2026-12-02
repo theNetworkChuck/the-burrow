@@ -45,6 +45,10 @@ export type TasksWallListProps = {
   onHear: (item: TaskItem) => void;
   /** Her shop, one of her pages. */
   onShop?: () => void;
+  /** The part of the day to open on (an up-for-grabs task she took on FAMILY), in place of now. */
+  startPart?: TaskPart;
+  /** That task (taskKey), drawn marked so she finds it. */
+  markKey?: string;
 };
 
 /** The youngest's tiles on one page. */
@@ -106,6 +110,7 @@ function rowWords(item: TaskItem): string {
   if (item.state === 'sent_back') return item.note ? `Have another look: ${item.note}` : 'Have another look';
   const words: string[] = [];
   if (item.your_turn) words.push('your turn');
+  if (item.anyone) words.push('anyone can do it');
   if (item.habit && item.streak !== null && item.streak > 0) words.push(`${item.streak} ${item.streak === 1 ? 'day' : 'days'} in a row`);
   if (item.part === 'anytime') words.push('any time today');
   if (typeof item.href === 'string') words.push('ticks itself');
@@ -125,7 +130,7 @@ export function shopDoorWords(canGet: number | null | undefined): { big: string;
 }
 
 /** The crown over her ring on an all-done day: a drawn shape, presentation only. */
-function Crown() {
+export function Crown() {
   return (
     <svg className="twl-crown" viewBox="0 0 120 72" width="120" height="72" aria-hidden="true" focusable="false">
       <path className="body" d="M10 62 L4 18 L32 38 L60 6 L88 38 L116 18 L110 62 Z" />
@@ -244,10 +249,10 @@ function Steps({ item, saving, onMark }: { item: TaskItem; saving: TasksWallList
   );
 }
 
-function Row({ item, saving, onMark, onHear, readAloud, just }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; just: boolean }) {
+function Row({ item, saving, onMark, onHear, readAloud, just, marked = false }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; just: boolean; marked?: boolean }) {
   const words = rowWords(item), pays = taskPays(item);
   return (
-    <div className={`twl-row${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-sent-back={item.state === 'sent_back' ? '' : undefined}>
+    <div className={`twl-row${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-sent-back={item.state === 'sent_back' ? '' : undefined} data-marked={marked ? '' : undefined}>
       <RowPicture item={item} size={WALL_ROW_PICTURE} readAloud={readAloud} onHear={onHear} />
       <div className="twl-words">
         <b className="twl-name">{item.name}</b>
@@ -261,10 +266,10 @@ function Row({ item, saving, onMark, onHear, readAloud, just }: { item: TaskItem
   );
 }
 
-function Tile({ item, saving, onMark, onHear, readAloud, picture, just }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; picture: number; just: boolean }) {
+function Tile({ item, saving, onMark, onHear, readAloud, picture, just, marked = false }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; picture: number; just: boolean; marked?: boolean }) {
   const pays = taskPays(item);
   return (
-    <div className={`twl-tile${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-picture-size={picture}>
+    <div className={`twl-tile${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-picture-size={picture} data-marked={marked ? '' : undefined}>
       {item.done ? <span className="twl-sticker" aria-hidden="true" /> : null}
       <RowPicture item={item} size={picture} readAloud={readAloud} onHear={onHear} />
       <b className="twl-name">{item.name}</b>
@@ -351,9 +356,9 @@ export function flyCoins(root: HTMLElement, key: string, coins: (HTMLSpanElement
   return done;
 }
 
-export function TasksWallList({ person, today, koin, canGet, saving, onMark, onHear, onShop }: TasksWallListProps) {
+export function TasksWallList({ person, today, koin, canGet, saving, onMark, onHear, onShop, startPart, markKey }: TasksWallListProps) {
   const { first, pages } = useMemo(() => wallListPages(today), [today]);
-  const [chosen, setChosen] = useState<TaskPart | null>(null);
+  const [chosen, setChosen] = useState<TaskPart | null>(startPart ?? null);
   const shown = pages.find((page) => page.part === chosen) ?? pages.find((page) => page.part === first) ?? null;
   const young = today.read_aloud;
   const [rowPage, setRowPage] = useState(0);
@@ -502,14 +507,14 @@ export function TasksWallList({ person, today, koin, canGet, saving, onMark, onH
           <div className="twl-rule" />
           {young ? (
             <div className="twl-tiles" data-rows={slots > 3 ? 2 : 1}>
-              {tiles.map((item) => <Tile key={taskKey(item)} item={item} saving={saving} onMark={mark} onHear={onHear} readAloud={today.read_aloud} picture={tilePicture} just={just.some((entry) => entry.key === taskKey(item))} />)}
+              {tiles.map((item) => <Tile key={taskKey(item)} item={item} saving={saving} onMark={mark} onHear={onHear} readAloud={today.read_aloud} picture={tilePicture} just={just.some((entry) => entry.key === taskKey(item))} marked={taskKey(item) === markKey} />)}
               {all ? <Hooray name={person.name} /> : null}
             </div>
           ) : <>
             {all ? <Hooray name={person.name} /> : null}
             <div className="twl-rows" ref={rows}>
               <div className="twl-rows-group">
-                {shown.items.map((item) => <Row key={taskKey(item)} item={item} saving={saving} onMark={mark} onHear={onHear} readAloud={today.read_aloud} just={just.some((entry) => entry.key === taskKey(item))} />)}
+                {shown.items.map((item) => <Row key={taskKey(item)} item={item} saving={saving} onMark={mark} onHear={onHear} readAloud={today.read_aloud} just={just.some((entry) => entry.key === taskKey(item))} marked={taskKey(item) === markKey} />)}
               </div>
             </div>
           </>}

@@ -17,6 +17,8 @@
 .tasks-person-mark[data-size="56"] { width: 56px; height: 56px; font-size: 28px; }
 .tasks-person-mark[data-size="84"] { width: 84px; height: 84px; font-size: 42px; }
 .tasks-person-mark[data-size="96"] { width: 96px; height: 96px; font-size: 48px; }
+.tasks-person-mark[data-size="112"] { width: 112px; height: 112px; font-size: 56px; }
+.tasks-person-mark[data-size="140"] { width: 140px; height: 140px; font-size: 70px; }
 .tasks-person-mark[data-size="236"] { width: 236px; height: 236px; font-size: 118px; box-shadow: inset 0 0 0 4px var(--gold); }
 .tasks-person-mark > .wall-ring-pic, .tasks-person-mark > img { position: absolute; inset: 3px; border-radius: 50%; overflow: clip; }
 .tasks-pin-glyph { display: grid; place-items: center; }
@@ -239,3 +241,6 @@
   .twl-flight { display: none; }
   .twl-earnword, .twl-crown, .twl-hooray, .twl-hooray-stars > i { animation: none; }
 }
+
+/* The up-for-grabs task she took on FAMILY, marked in gold on her list so she finds it. */
+.twl-row[data-marked], .twl-tile[data-marked] { box-shadow: inset 0 0 0 5px var(--gold); }

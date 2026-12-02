@@ -1,4 +1,4 @@
-import type { SavedTask, TaskInput, TaskItem, TaskPart, TasksToday } from './api.ts';
+import type { SavedTask, TaskInput, TaskItem, TaskPart, TasksBoard, TasksToday } from './api.ts';
 import { pictureFor } from '../../shared/tasks-pictures.ts';
 import { validateRule, type TaskRule } from '../../shared/tasks-words.ts';
 import { documentRetired, onRetired } from './kept.ts';
@@ -59,7 +59,7 @@ export function taskDayLabel(day: string, short=false): string {
 export function taskDraft(user: string, saved?: SavedTask) {
   return {name:saved?.name??'',picture:saved?.picture??'',parts:saved?.parts??0,
     rule:saved?.rule??{freq:'daily',interval:1} as TaskRule,who:saved?[...saved.who]:[user],
-    mode:saved?.mode??'each' as 'each'|'turns',start_person:saved?undefined:user as string|undefined,
+    mode:saved?.mode??'each' as 'each'|'turns'|'anyone',start_person:saved?undefined:user as string|undefined,
     steps:saved?.steps.map(step=>({...step,persisted:true}))??[] as {id:string;name:string;persisted:boolean}[],habit:saved?.habit??false};
 }
 export type TaskDraft = ReturnType<typeof taskDraft>;
@@ -139,7 +139,9 @@ export function taskPays(item: TaskItem): number | null {
 }
 
 /** One part of the day on her open list at the wall (wall beats ISC-73), and how it stands. */
-export type WallListPage = { part: TaskPart; items: TaskItem[]; done: number; total: number; when: 'now' | 'earlier' | 'later' };
+export type WallListPage<T extends PagedItem = TaskItem> = { part: TaskPart; items: T[]; done: number; total: number; when: 'now' | 'earlier' | 'later' };
+/** What paging by part of the day reads from an item: her own list's items, and the board's (which carry `flame`, not `streak`). */
+type PagedItem = { part: TaskPart; done: boolean };
 const DAY_PARTS: TaskPart[] = ['morning', 'afternoon', 'evening'];
 /**
  * Her open list at the wall, one part of the day at a time (wall beats F8, ISC-73): the parts that
@@ -147,19 +149,55 @@ const DAY_PARTS: TaskPart[] = ['morning', 'afternoon', 'evening'];
  * the part shown when the list opens: the current part, under its word. Tasks for any time of the day
  * stand on the current part's page, after its own. When the current part holds nothing for her, the
  * list opens on the next part with something still to do, else the first part.
+ * The same pages draw a child's column on the wall's FAMILY board, so the wall shows her routine for now
+ * wherever she looks.
  */
-export function wallListPages(today: Pick<TasksToday, 'current_part' | 'items'>): { first: TaskPart | null; pages: WallListPage[] } {
+export function wallListPages<T extends PagedItem>(today: { current_part: TaskPart; items: readonly T[] }): { first: TaskPart | null; pages: WallListPage<T>[] } {
   const now = DAY_PARTS.indexOf(today.current_part);
   const anytime = today.items.filter((item) => item.part === 'anytime');
-  const pages: WallListPage[] = [];
+  const pages: WallListPage<T>[] = [];
   for (const [i, part] of DAY_PARTS.entries()) {
     const items = [...today.items.filter((item) => item.part === part), ...(i === now ? anytime : [])];
     if (!items.length) continue;
     pages.push({ part, items, done: items.filter((item) => item.done).length, total: items.length, when: i === now ? 'now' : i < now ? 'earlier' : 'later' });
   }
   // Outside the three parts (no current part), any-time tasks are a page of their own, shown first.
-  if (now < 0 && anytime.length) pages.unshift({ part: 'anytime', items: anytime, done: anytime.filter((item) => item.done).length, total: anytime.length, when: 'now' });
+  if (now < 0 && anytime.length) pages.unshift({ part: 'anytime', items: [...anytime], done: anytime.filter((item) => item.done).length, total: anytime.length, when: 'now' });
   const current = pages.find((page) => page.when === 'now');
   const next = pages.find((page) => page.when === 'later' && page.done < page.total);
   return { first: (current ?? next ?? pages[0])?.part ?? null, pages };
+}
+/** The page `wallListPages` opens on, or null when she has nothing today. */
+export function wallListFirst<T extends PagedItem>(today: { current_part: TaskPart; items: readonly T[] }): WallListPage<T> | null {
+  const { first, pages } = wallListPages(today);
+  return pages.find((page) => page.part === first) ?? null;
+}
+
+type BoardList = TasksBoard['lists'][number];
+type BoardItem = BoardList['items'][number];
+/**
+ * One "anyone can do it" task (one part of the day) in FAMILY's up-for-grabs column. `eligible` are the children
+ * whose lists hold it now; once one has ticked it, it is only on hers (the server takes it off the others'), so
+ * `by` is she and `eligible` is her alone.
+ */
+export type BoardGrab = { key: string; item: BoardItem; part: TaskPart; done: boolean; by: TaskPerson | null; eligible: TaskPerson[] };
+/**
+ * The board split for FAMILY's columns. Every item marked `anyone` is drawn once, in the up-for-grabs column, in
+ * board order, and is taken out of the children's columns; everything else is as the board sent it. Nothing here
+ * decides who may tick it: her tick goes through her own list's /marks, as every tick does.
+ */
+export function grabsFromBoard(board: Pick<TasksBoard, 'lists'>): { grabs: BoardGrab[]; lists: BoardList[] } {
+  const grabs = new Map<string, BoardGrab>();
+  for (const list of board.lists) {
+    const person = { id: list.id, name: list.name, glyph: list.glyph };
+    for (const item of list.items) {
+      if (!item.anyone) continue;
+      const key = taskKey(item);
+      const grab = grabs.get(key) ?? { key, item, part: item.part, done: false, by: null, eligible: [] };
+      grab.eligible.push(person);
+      if (item.done) Object.assign(grab, { item, done: true, by: person });
+      grabs.set(key, grab);
+    }
+  }
+  return { grabs: [...grabs.values()], lists: board.lists.map((list) => ({ ...list, items: list.items.filter((item) => !item.anyone) })) };
 }

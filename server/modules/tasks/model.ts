@@ -135,9 +135,11 @@ export function editedTask(db: DB, b: Record<string, unknown>, old?: Task): Task
   const parts = b.parts === undefined ? old?.parts ?? 0 : b.parts;
   if (!Number.isInteger(parts) || Number(parts) < 0 || Number(parts) > 7)
     throw badRequest('parts must be 0 to 7');
-  const mode = b.mode === undefined ? old?.mode ?? 'each' : b.mode;
-  if (mode !== 'each' && mode !== 'turns')
-    throw badRequest('choose each or turns');
+  const asked = b.mode === undefined ? old?.mode ?? 'each' : b.mode;
+  // 'anyone' is stored as 'each' plus its flag (anyoneTask); the routes write the flag.
+  if (asked !== 'each' && asked !== 'turns' && asked !== 'anyone')
+    throw badRequest('choose each, turns or anyone');
+  const mode: Task['mode'] = asked === 'turns' ? 'turns' : 'each';
   const who = b.who === undefined ? old?.who ?? [] : b.who;
   if (!Array.isArray(who) || who.length > 32 || new Set(who).size !== who.length)
     throw badRequest('choose a unique family roster');
@@ -230,9 +232,35 @@ export function folded(task: Task, events: readonly Event[]) {
   }
   return { done, sent_back, note, steps: task.steps.map(s => ({ ...s, done: steps.has(s.id) })) };
 }
+/**
+ * "Anyone can do it" (up for grabs). A task stored as `each` with this flag (tasks_meta key `anyone:<task id>`,
+ * exported and restored with the rest of tasks_meta) sits on every listed child's list until one of them ticks
+ * it: that part then leaves the others' lists, and a day one child finished is not due for the others (so their
+ * record shows nothing missed). The flag is not part of a task's versioned definition: it applies to every day.
+ */
+const ANYONE = 'anyone:';
+export function anyoneTask(db: DB, id: string): boolean {
+  return !!db.query('SELECT 1 FROM tasks_meta WHERE key = ?').get(ANYONE + id);
+}
+export function setAnyone(db: DB, id: string, on: boolean): void {
+  if (on) db.query("INSERT OR IGNORE INTO tasks_meta(key,value) VALUES (?, '1')").run(ANYONE + id);
+  else db.query('DELETE FROM tasks_meta WHERE key = ?').run(ANYONE + id);
+}
+/** Whether a meta row is an "anyone" flag the restore may take back. */
+export const anyoneMetaKey = (key: unknown, value: unknown) => typeof key === 'string' && /^anyone:task_[A-Za-z0-9_]{1,64}$/.test(key) && value === '1';
+/** Who else on the task's list already finished this part that day, or null. */
+export function doneByOther(db: DB, task: Task, user: string, day: string, part: Part): string | null {
+  for (const other of task.who) {
+    if (other !== user && folded(task, eventsFor(db, task, other, day, part)).done) return other;
+  }
+  return null;
+}
 export function assigned(task: Task, user: string, day: string): boolean { return task.mode === 'each' ? task.who.includes(user) : turnFor(task, day) === user; }
 export function dueFor(db: DB, task: Task, user: string, day: string): boolean {
   if ((task.archived_at && day>dayOf(Date.parse(task.archived_at))) || !isDue(task.rule, task.anchor, day) || !assigned(task, user, day))
+    return false;
+  // An "anyone" task another child finished that day is not hers that day.
+  if (task.mode === 'each' && anyoneTask(db, task.id) && taskParts(task).every(part => doneByOther(db, task, user, day, part)))
     return false;
   if (task.rule.freq === 'once') {
     // One-off completion belongs to its completion day; earlier days stay in the record.
@@ -295,12 +323,16 @@ export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(),
       return [];
     const streak = streakFor(db, task, user, dayOf(at));
     const koin = board ? null : partsKoin(db, version, taskParts(version), user, day, part => folded(version, eventsFor(db, version, user, day, part)).done);
-    return taskParts(version).map(part => {
+    const anyone = version.mode === 'each' && anyoneTask(db, task.id);
+    // A part of an "anyone" task that another child ticked leaves her list.
+    return taskParts(version).filter(part => !anyone || !doneByOther(db, version, user, day, part)).map(part => {
       const state = folded(version, eventsFor(db, version, user, day, part));
       const pays = koin ? { pays: listedPays(koin.get(part)!, state.done) } : {};
-      return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', repeat: ruleWords(version.rule), href: undefined as string | undefined, ...pays };
+      return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', anyone, repeat: ruleWords(version.rule), href: undefined as string | undefined, ...pays };
     });
   }), ...providedItems(db, user, day, at, board).map(item => ({ ...item, ...(board ? {} : { pays: null }) }))].sort((a, b) => board
-    ? Number(b.part === current) - Number(a.part === current) || Number(a.done) - Number(b.done)
+    // On the login-free board a ticked task keeps its place (FAMILY's columns do not move under a finger);
+    // her own list still puts done ones last.
+    ? Number(b.part === current) - Number(a.part === current)
     : Number(a.done) - Number(b.done) || Number(b.part === current) - Number(a.part === current));
 }

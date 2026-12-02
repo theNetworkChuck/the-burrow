@@ -10,7 +10,7 @@ import { isProvidedHabit } from '../../daily-habits.ts';
 import { now, sha256 } from '../../lib/ids.ts';
 import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
-import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
+import { anyoneTask, setAnyone, doneByOther, type Task, assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
 import { openWall, setPin, wallActor } from './pin.ts';
 import { readAloud } from './prefs.ts';
@@ -50,10 +50,13 @@ function viewer(ctx: Ctx, asked?: unknown): string {
   }
   return id;
 }
-function publicTask(task: ReturnType<typeof taskById>) {
+function publicTask(task: ReturnType<typeof taskById>, db?: DB) {
   const { worth: _private, ...rest } = task;
-  return rest;
+  // An "anyone can do it" task reads back as mode 'anyone' (stored as 'each' plus its flag).
+  return { ...rest, mode: (db && rest.mode === 'each' && anyoneTask(db, task.id) ? 'anyone' : rest.mode) as Task['mode'] | 'anyone' };
 }
+/** A write that names a mode sets or clears the "anyone" flag with it. */
+function keepAnyone(db: DB, b: Record<string, unknown>, id: string) { if (b.mode !== undefined) setAnyone(db, id, b.mode === 'anyone'); }
 /**
  * Her list's read at the wall, behind her PIN, says how many things in the shop she can get now (wall beats F9,
  * the shop door on her card: "4 things you can get"), by the shop's own rule (wallShop's `can`). Only for a girl who
@@ -67,7 +70,7 @@ function keeperPayload(ctx: Ctx) {
   const keeper = parent(ctx);
   const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || people.find(p => p.role === 'member')?.id);
   const today = todayKey();
-  return { people: people.map(({ id, name, glyph }) => ({ id, name, glyph })), user_id: user, today: todayPayload(ctx.db, user), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i); return { day, items: listFor(ctx.db, user, day) }; }), tasks: tasksIn(ctx.db).map(publicTask), read_aloud: readAloud(ctx.db, user), pin_set: !!ctx.db.query('SELECT 1 FROM tasks_pins WHERE user_id=?').get(user) };
+  return { people: people.map(({ id, name, glyph }) => ({ id, name, glyph })), user_id: user, today: todayPayload(ctx.db, user), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i); return { day, items: listFor(ctx.db, user, day) }; }), tasks: tasksIn(ctx.db).map(task => publicTask(task, ctx.db)), read_aloud: readAloud(ctx.db, user), pin_set: !!ctx.db.query('SELECT 1 FROM tasks_pins WHERE user_id=?').get(user) };
 }
 function familyPayload(ctx: Ctx) {
   const keeper = parent(ctx);
@@ -164,6 +167,9 @@ function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'sen
     throw badRequest('choose a task step');
   if (kind !== 'send_back' && typeof b.done !== 'boolean')
     throw badRequest('done must be true or false');
+  // An "anyone" part another child already finished cannot be ticked again.
+  if (kind !== 'send_back' && b.done === true && task.mode === 'each' && anyoneTask(ctx.db, task.id) && doneByOther(ctx.db, task, user, day, part))
+    throw badRequest('someone already did that one');
   if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 240))
     throw badRequest('keep the note under 240 characters');
   const event = Number(ctx.db.query('INSERT INTO tasks_events(task_id,version_seq,user_id,day,part,kind,step_id,done,note,by_person,actor,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(task.id,version_seq, user, day, part, kind, typeof b.step_id === 'string' ? b.step_id : null, kind === 'send_back' ? 0 : Number(b.done), kind === 'send_back' && typeof b.note === 'string' ? b.note : null, by, actorRef(ctx.actor), now()).lastInsertRowid);
@@ -217,19 +223,19 @@ const routes: BurrowModule['routes'] = [
   { method: 'POST', path: '/tasks', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const task = editedTask(ctx.db, b); refuseAgentKoinEdit(ctx, b, null, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const task = editedTask(ctx.db, b); refuseAgentKoinEdit(ctx, b, null, task); saveTask(ctx.db, task); keepAnyone(ctx.db, b, task.id); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task, ctx.db); }).immediate();
     } },
   { method: 'PATCH', path: '/tasks/:id', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); keepAnyone(ctx.db, b, task.id); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task, ctx.db); }).immediate();
     } },
   { method: 'POST', path: '/tasks/:id/assign', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
       if (Object.keys(b).some(k => !['who', 'mode', 'start_person'].includes(k)))
         throw badRequest('choose who does it');
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); keepAnyone(ctx.db, b, task.id); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task, ctx.db); }).immediate();
     } },
   { method: 'POST', path: '/tasks/:id/archive', scope: 'tasks:write', admin: true, handler: ctx => {
       parent(ctx);
