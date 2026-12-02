@@ -376,7 +376,9 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks });
+    // The registered modules, so the wall leaves out the cards of a module the house removed.
+    const modules = MODULES.map((m) => m.id);
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), modules, blocks });
   }
 
   if (path.startsWith('/api/panel/m/')) {

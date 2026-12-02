@@ -61,6 +61,9 @@ export function HomeBoard({
   const blocks = panel?.blocks;
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
+  // A module removed from MODULES has no card: its id is missing from the panel's list.
+  // Before the first read (or from an older server without the list) every card is drawn.
+  const registered = (id: string) => !panel?.modules || panel.modules.includes(id);
   const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
   return (
     <WallPlacesShown.Provider value={shown}>
@@ -68,11 +71,11 @@ export function HomeBoard({
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
-      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
+      {registered('music') ? <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} /> : null}
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
+      {registered('scriptorium') ? <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} /> : null}
       <Dock onDoor={onDoor} pat={pat} />
     </div>
     </WallPlacesShown.Provider>

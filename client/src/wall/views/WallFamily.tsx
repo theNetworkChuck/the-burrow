@@ -112,9 +112,12 @@ export function WallFamily({
         ) : <p className="wall-pane-empty">No task lists are on the wall today.</p>}
       </div>
       <div className="wall-view-body wall-family-more" hidden={shown !== 'more'}>
-        <WallFit className="wall-family-verses" label="The Remembrall">
-          <WallRemembrall people={blocks.scriptorium?.people ?? []} />
-        </WallFit>
+        {/* The Remembrall belongs to scriptorium: a house that removed that module has no counts to show. */}
+        {!panel.modules || panel.modules.includes('scriptorium') ? (
+          <WallFit className="wall-family-verses" label="The Remembrall">
+            <WallRemembrall people={blocks.scriptorium?.people ?? []} />
+          </WallFit>
+        ) : null}
         <div className="wall-family-side">
           <WallFit className="wall-family-typing" label="Typing">
             <p className="wall-pane-empty">No typing runs this week.</p>
