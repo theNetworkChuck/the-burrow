@@ -61,6 +61,7 @@ export const MEDIA_GATES: {
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';
+import { albumFile } from './lib/album-file.ts';
 import type { BurrowModule, Ctx, SeasonCtx } from './module.ts';
 
 /** What every surface paints: the season's name and the `data-theme` word. */
@@ -220,6 +221,9 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
+    // The mirrored photo album, for the wall only (lib/album-file.ts): cached for good, with byte ranges.
+    const album = albumFile(req, path, ip);
+    if (album) return album;
     return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
   } catch (err) {
     return errorResponse(err);

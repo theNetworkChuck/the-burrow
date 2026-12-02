@@ -63,6 +63,10 @@ When the kitchen wall sits idle, it transforms into **The Daily Burrow**—a Min
 
 ![The Daily Burrow Moving-Photo Newspaper](docs/screenshots/daily-burrow.png)
 
+### A Google Photos Shared Album on the Photo Card (Optional)
+
+A family that keeps photos in a Google Photos shared album can show it on the wall. Set `BURROW_ALBUM_URL` to the album's share link and run `bun run album-sync` from cron (daily is plenty): it mirrors each photo at 1600x1200, short videos and motion photos as 720p MP4 clips, and a `manifest.json` into an `album` folder beside the database (or `BURROW_ALBUM_DIR`), and removes what left the album. On a day with no Pensieve photo the home board's photo card cycles the album, clips muted; a tap opens it full screen, where a swipe moves on and a video plays with sound. The files are served at `/album/` only to `BURROW_WALL_NETS`. The sync reads the album's public share page, which is not an official Google API: if Google changes the page it finds nothing, keeps the existing set and exits 1. With `BURROW_ALBUM_URL` unset nothing changes.
+
 ### The Two-Floor Sample Marauder's Map (`THE HOUSE`)
 
 Tap **THE HOUSE** in the bottom dock to open the interactive two-floor architectural map (`Living Room`, `Kitchen`, `Dining Room`, `Entry`, `Study`, `Upstairs Hall`, `Primary Bedroom`, `Kids Room 1`, `Kids Room 2`, `Bath`). In demo mode, tapping any candle, spell, or TV remote button updates the in-memory house state immediately.

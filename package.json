@@ -17,6 +17,7 @@
     "media-sweep": "bun server/media-sweep.ts",
     "optimize": "bun tools/optimize.ts",
     "agent-reach": "bun tools/agent-reach.ts",
+    "album-sync": "bun tools/album-sync.ts",
     "test": "bun test"
   },
   "dependencies": {
