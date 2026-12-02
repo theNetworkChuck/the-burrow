@@ -46,6 +46,7 @@ import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
+import { wallCamerasPanelApi } from './wall-cameras.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
 import {
@@ -1500,6 +1501,10 @@ function panelDevice(db: DB, entityId: unknown): void {
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  // The outdoor cameras, when Frigate is configured (wall-cameras.ts).
+  const cameras = await wallCamerasPanelApi(ctx);
+  if (cameras) return cameras;
+
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
