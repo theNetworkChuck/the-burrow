@@ -277,7 +277,11 @@ export function seedContent(db: DB): { verses: number; catechism: number } {
 
 export function seed(db: DB): { verses: number; catechism: number } {
   seedUsers(db);
-  return seedContent(db);
+  // The verse and catechism decks belong to the scriptorium module. A house that
+  // drops it from MODULES never runs its migrations, so its tables are absent and
+  // there is no content to seed (reset-family must still work).
+  const hasDecks = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decks'").get();
+  return hasDecks ? seedContent(db) : { verses: 0, catechism: 0 };
 }
 
 // ── first-run credentials ────────────────────────────────────────────────────
