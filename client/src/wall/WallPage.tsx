@@ -26,6 +26,7 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
+import { DoorbellLayer } from './cameras/Doorbell.tsx';
 import './wall.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
@@ -365,6 +366,8 @@ function WallStage() {
             (108) sets it over Pat (50) and under the timers' cards (110, 120), so it mounts here and the timers' layer stays last. */}
         <VoiceUndoLayer panel={panel} reload={reload} />
         {memories && <WallMemories opened={memories.opened} slides={memories.slides} onClose={closeMemories} />}
+        {/* A doorbell press: the doorbell camera full screen for a minute, when one is configured (cameras/Doorbell.tsx). */}
+        <DoorbellLayer />
         <PatLayer />
         <TimersLayer home={view === 'home'} />
       </div>
