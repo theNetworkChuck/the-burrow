@@ -22,6 +22,13 @@ import { PANEL_POLL_MS, PANEL_READ_TIMEOUT_MS } from '../home/reader.ts';
 /** A year and a 0-based month. */
 export type MonthCursor = { year: number; month: number };
 
+/**
+ * A press on the home board's Today card: THE DAY opens its month at `day`
+ * with that day's card open, and the event (by id, else by title) marked on it.
+ * A press on a coming day's heading names the day only.
+ */
+export type WallDayFocus = { day: string; id: string | null; title: string | null };
+
 export function noonUtc(day: string): Date {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, date ?? 1, 12));

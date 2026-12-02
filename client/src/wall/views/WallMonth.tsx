@@ -34,6 +34,7 @@ import {
   workOwner,
   type DayCard,
   type DayRow,
+  type WallDayFocus,
   type KeptWindow,
   type MeasuredList,
   type MonthBar,
@@ -237,8 +238,10 @@ function Week({ week, model, shown, longName, onOpen, showQuiet, weather, now }:
   );
 }
 
-export function WallMonth({ model, data, kept, failed, now, visible, weather }: {
+export function WallMonth({ model, data, kept, failed, now, visible, weather, focus = null }: {
   model: MonthModel;
+  /** A press on the home board's Today card: its day's card opens at once, the event marked on it. */
+  focus?: WallDayFocus | null;
   /** The panel's weather, for each coming day's forecast (run ISA wall-kit ISC-31); absent, none is drawn. */
   weather?: MapWeather;
   data: WallCalendarMonth | null;
@@ -249,7 +252,7 @@ export function WallMonth({ model, data, kept, failed, now, visible, weather }: 
   /** False while the door shows its other page: a hidden grid has no size to measure. */
   visible: boolean;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => focus?.day ?? null);
   const root = useRef<HTMLDivElement>(null);
   const [fonts, setFonts] = useState(0);
   useEffect(() => {
@@ -330,7 +333,7 @@ export function WallMonth({ model, data, kept, failed, now, visible, weather }: 
           {model.status.text}
         </span>
       </footer>
-      {card ? <div ref={layer} data-month-layer=""><WallDaySheet key={card.day} card={card} mark={workMark(model.work)} extra={<DayForecast weather={weather} day={card.day} now={new Date(now)} on="card" size="line" />} onClose={() => setOpen(null)} /></div> : null}
+      {card ? <div ref={layer} data-month-layer=""><WallDaySheet key={card.day} card={card} mark={workMark(model.work)} extra={<DayForecast weather={weather} day={card.day} now={new Date(now)} on="card" size="line" />} marked={card.day === focus?.day ? focus : null} onClose={() => setOpen(null)} /></div> : null}
     </div>
   );
 }
@@ -407,8 +410,10 @@ function rowLead(row: DayRow): string | null {
   return [row.next ? 'Next up' : row.nth, row.span].filter(Boolean).join(' · ') || null;
 }
 
-export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra = null }: {
+export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra = null, marked = null }: {
   card: DayCard;
+  /** The event pressed on the home board's Today card, drawn marked (by id, or by its title). */
+  marked?: WallDayFocus | null;
   mark: string;
   onClose: () => void;
   /** The layout the card is first drawn at; an unsettled one is planned from it. */
@@ -442,6 +447,16 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
   const columns = shown.wide ? 1 : stepColumns;
   const drawn = card.rows.slice(shown.from, shown.to);
   const perColumn = Math.max(1, Math.ceil(drawn.length / columns));
+  // The pressed event: by its id, or, when the month's read names it differently, by its title.
+  const byId = marked?.id ? card.rows.some((row) => row.id === marked.id) : false;
+  const isMarked = (row: DayRow) => !!marked && (byId ? row.id === marked.id : !!marked.title && row.title === marked.title);
+  // Its page, when the day is paged.
+  const markedAt = marked ? card.rows.findIndex(isMarked) : -1;
+  useEffect(() => {
+    if (markedAt < 0 || !fit.settled || fit.pages.length < 2) return;
+    const at = fit.pages.findIndex((one) => markedAt >= one.from && markedAt < one.to);
+    if (at >= 0) setPage(at);
+  }, [markedAt, fit]);
   return (
     <>
       {/* A full-stage layer: the press never dims or scales it (the backdrop rule, ISC-99). It is a place
@@ -466,8 +481,9 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
           {card.rows.length === 0 ? <p className="wall-month-none">{card.none}</p> : drawn.map((row) => (
             <div
               key={row.id}
-              className={`wall-month-row${row.work ? ' is-work' : ''}${row.done ? ' is-done' : ''}${row.next ? ' is-next' : ''}${faces ? ' has-faces' : ''}`}
+              className={`wall-month-row${row.work ? ' is-work' : ''}${row.done ? ' is-done' : ''}${row.next ? ' is-next' : ''}${faces ? ' has-faces' : ''}${isMarked(row) ? ' is-marked' : ''}`}
               data-month-row=""
+              data-month-marked={isMarked(row) ? '' : undefined}
               // A window into a row no page holds whole: moved up to this window's start; the box clips (no scroll).
               style={shown.shift > 0 ? { translate: `0px ${-shown.shift}px` } : undefined}
             >

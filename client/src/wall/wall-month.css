@@ -373,3 +373,12 @@
 .wall-view-bar.has-extra:has(.wall-add-open) .wall-add-open span { font-size: 22px; letter-spacing: 0; }
 .wall-view-bar.has-extra:has(.wall-add-open) .wall-view-name h1 { letter-spacing: .12em; }
 .wall-view-bar.has-extra:has(.wall-add-open) .wall-page-btn:not(.is-on) { min-width: 104px; }
+
+/* The event pressed on the home board's Today card, marked on its day's card by a gold frame
+   and a warm ground (a shape as well as a colour). */
+.wall-month-row.is-marked {
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--gold) 22%, transparent);
+  box-shadow: inset 0 0 0 4px var(--gold);
+  padding-right: 14px;
+}

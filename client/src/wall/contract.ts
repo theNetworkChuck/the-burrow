@@ -98,6 +98,8 @@ export interface WallViewHostProps {
   onMemories?: (src: string) => void;
   /** True while the memories viewer covers this view: it stays mounted, hidden and inert. */
   under?: boolean;
+  /** A press on the home board's Today card, for THE DAY to open at (views/month.ts WallDayFocus). */
+  dayFocus?: { day: string; id: string | null; title: string | null } | null;
 }
 
 /** The shell calls useWallAutoView with this on every render: the idle return (ISC-31) and the Zone Mode takeover (ISC-85). */

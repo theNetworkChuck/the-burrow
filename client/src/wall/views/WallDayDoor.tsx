@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { WallPanel } from '../contract.ts';
-import { buildMonth, moveMonth, startMonthClock, thisMonthCursor, type MonthCursor } from './month.ts';
+import { buildMonth, monthOf, moveMonth, startMonthClock, thisMonthCursor, type MonthCursor, type WallDayFocus } from './month.ts';
 import { WallDay } from './WallDay.tsx';
 import { useWallMonth, WallMonth, WallMonthNav } from './WallMonth.tsx';
 import { WallViewBar } from './WallViewBar.tsx';
@@ -44,7 +44,13 @@ export function wallDayMonth(paged: MonthCursor | null, now: number): MonthCurso
   return paged ?? thisMonthCursor(now);
 }
 
-export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; onHome: () => void; onMemories?: (src: string) => void }) {
+export function WallDayDoor({ panel, onHome, onMemories, focus = null }: {
+  panel: WallPanel;
+  onHome: () => void;
+  onMemories?: (src: string) => void;
+  /** A press on the home board's Today card: open on its month, its day's card open, the event marked. */
+  focus?: WallDayFocus | null;
+}) {
   const [page, setPage] = useState<WallDayPage>('month');
   const [now, setNow] = useState(() => Date.now());
   // What is over today, and the turn of the house day the moment it comes (month.ts).
@@ -55,7 +61,7 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
     tick: setNow,
   }), []);
   // The month someone paged to, or null while the page is on this month and follows it (ISC-178).
-  const [paged, setPaged] = useState<MonthCursor | null>(null);
+  const [paged, setPaged] = useState<MonthCursor | null>(() => (focus ? monthOf(focus.day) : null));
   const cursor = wallDayMonth(paged, now);
   const month = useWallMonth(cursor);
   const model = buildMonth({ cursor, data: month.data, kept: month.kept, now, failed: month.failed });
@@ -78,7 +84,7 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
           : page === 'week' ? <>{addEvent}<WallWeekNav /></> : null}
       />
       <div className="wall-view-body wall-month-body" hidden={page !== 'month'}>
-        <WallMonth model={model} data={month.data} kept={month.kept} failed={month.failed} now={now} visible={page === 'month'} weather={panel.blocks.map?.weather} />
+        <WallMonth focus={focus} model={model} data={month.data} kept={month.kept} failed={month.failed} now={now} visible={page === 'month'} weather={panel.blocks.map?.weather} />
       </div>
       <div className="wall-view-body" hidden={page !== 'today'}>
         <WallDay panel={panel} onMemories={onMemories} />

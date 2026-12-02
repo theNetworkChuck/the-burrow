@@ -422,3 +422,15 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 }
 @keyframes wall-turn { to { transform: rotate(360deg); } }
 @keyframes wall-shine { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--line) 12%, transparent); } }
+
+/* ---------- the coming days on Today (BURROW_WALL_AHEAD_DAYS) ----------
+   Under today's rows, in the room they leave (home/today.ts aheadFit): a 50 px heading with its
+   rule, then 42 px rows. A coming day is one press, heading and rows together, so it is never
+   under the wall's 64 px floor. */
+.wall-ahead { flex: none; margin-top: 10px; padding-top: 8px; border-top: 1.5px solid var(--surface-3); }
+.wall-ahead-day { height: 30px; margin: 0; font-size: 22px; line-height: 30px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-ink); font-weight: 600; }
+.wall-ahead-row { display: flex; align-items: baseline; gap: 24px; height: 42px; font-size: 28px; line-height: 42px; color: var(--ink); }
+.wall-ahead-row time { flex: none; width: 176px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 26px; }
+.wall-ahead-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A Today row or a coming day that opens THE DAY: iOS Safari sends a click on a div only with a pointer cursor. */
+.wall-today [data-today-open] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

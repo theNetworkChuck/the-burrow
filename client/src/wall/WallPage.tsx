@@ -26,6 +26,7 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
+import type { WallDayFocus } from './views/month.ts';
 import './wall.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
@@ -165,6 +166,8 @@ function WallStage() {
   const [memories, setMemories] = useState<WallMemoriesOpen | null>(null);
   const shown: WallView = memories ? 'memories' : view;
   const [focusPerson, setFocusPerson] = useState<string | null>(null);
+  // The Today event or day THE DAY opens at; any other way into THE DAY opens it as before.
+  const [dayFocus, setDayFocus] = useState<WallDayFocus | null>(null);
   const [now, setNow] = useState(() => new Date());
   // What the home board and the doors are handed: none of another house day's blocks as today's (ISC-178).
   const panel = todaysPanel(board?.panel ?? null, now);
@@ -231,6 +234,7 @@ function WallStage() {
     setMemories(null);
     setViewState(next);
     setFocusPerson(next === 'home' ? null : person);
+    setDayFocus(null);
   }, []);
   /** A tap on a wall photo: open the viewer on it, with the slides the wall holds at that moment. */
   const openMemories = useCallback((src: string) => {
@@ -343,6 +347,7 @@ function WallStage() {
               onRing={(id) => setView('family', id)}
               onMemories={openMemories}
               onNote={() => setView('note')}
+              onEvent={(focus) => { setView('day'); setDayFocus(focus); }}
               under={memories !== null}
               pat={<PatButton />}
               places={placesOn}
@@ -355,6 +360,7 @@ function WallStage() {
               onMemories={openMemories}
               under={memories !== null}
               houseAnswer={houseAnswer}
+              dayFocus={dayFocus}
             />
           )}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}

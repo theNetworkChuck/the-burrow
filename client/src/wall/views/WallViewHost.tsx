@@ -33,7 +33,7 @@ export function wallDoorBlocks(door: WallDoor): string[] {
  */
 const NO_PANEL: WallPanel = { today: '', blocks: {} };
 
-export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, reload, onHome, focusPerson, onMemories, under = false }: WallViewHostProps) {
+export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, reload, onHome, focusPerson, onMemories, under = false, dayFocus = null }: WallViewHostProps) {
   const panel = given ?? NO_PANEL;
   return (
     <div className={`wall-view wall-view-${view}`} data-wall-view-root={view} data-wall-blocks={view === 'note' ? '' : wallDoorBlocks(view).join(' ')} inert={under}>
@@ -41,7 +41,7 @@ export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, 
         // The family's note board (lane E): a view with no door, opened from the note on the home board.
         <WallNote panel={panel} reload={reload} onHome={onHome} />
       ) : view === 'day' ? (
-        <WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} />
+        <WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} focus={dayFocus} />
       ) : view === 'family' ? (
         <WallFamily panel={panel} panelAsked={panelAsked} reload={reload} onHome={onHome} focusPerson={focusPerson} />
       ) : (

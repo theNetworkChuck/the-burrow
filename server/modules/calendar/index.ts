@@ -185,7 +185,28 @@ function panelFor(ctx: ViewCtx) {
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
+    ['ahead', aheadLane, () => aheadFor(ctx)],
   ]);
+}
+
+/**
+ * BURROW_WALL_AHEAD_DAYS: how many days after today the wall's Today card may
+ * list under today's events, in the room today leaves (home/today.ts). 0, the
+ * default, lists none and leaves the panel as it was; at most 7.
+ */
+export function wallAheadDays(): number {
+  const n = Number(process.env.BURROW_WALL_AHEAD_DAYS?.trim() || 0);
+  return Number.isInteger(n) && n > 0 ? Math.min(n, 7) : 0;
+}
+const aheadLane = { get READY() { return wallAheadDays() > 0; } };
+
+/** The events on the days after today, through BURROW_WALL_AHEAD_DAYS, from the same mirror as today. */
+function aheadFor(ctx: ViewCtx) {
+  const at = ctx.today.getTime();
+  const day = (n: number) => dayOf(at + n * 86_400_000, tz());
+  const from = day(1);
+  const to = day(wallAheadDays());
+  return mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, ctx.userId), from, to, at).events;
 }
 
 /**

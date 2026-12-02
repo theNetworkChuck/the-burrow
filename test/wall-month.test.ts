@@ -1140,7 +1140,7 @@ describe('read: the page reads again on the wall\'s cadence and survives a faile
     expect(page).toContain("return { data: store.answers[key] ?? null, failed: store.failed[key] === true, kept: store.kept };");
     expect(page).toContain('const card = open ? dayCard(open, data, kept, now, failed) : null;');
     const door = readFileSync(join(ROOT, 'client/src/wall/views/WallDayDoor.tsx'), 'utf8');
-    expect(door).toContain('<WallMonth model={model} data={month.data} kept={month.kept} failed={month.failed} now={now}');
+    expect(door).toContain('<WallMonth focus={focus} model={model} data={month.data} kept={month.kept} failed={month.failed} now={now}');
   });
 
   test('read: the page\'s one call is the calendar\'s wall route, and reads of one month never overlap', async () => {

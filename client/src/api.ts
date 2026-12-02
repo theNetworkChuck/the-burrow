@@ -1165,6 +1165,8 @@ export type CalendarDayView = {
   feeds: CalendarFeed[];
   /** The wall panel only, never the widget or `/today`: the day's countdowns, nearest first. */
   countdowns?: CalendarCountdown[];
+  /** The wall panel only, when BURROW_WALL_AHEAD_DAYS is set: the events on the days after today. */
+  ahead?: CalendarEvent[];
   /** The wall panel only: the wall's adding, on or off. */
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */

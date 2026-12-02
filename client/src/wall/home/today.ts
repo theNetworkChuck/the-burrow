@@ -177,3 +177,58 @@ export function todayCard(
     usedPx: used + noticePx,
   };
 }
+
+/**
+ * The days after today on the Today card, in the room today's rows leave
+ * (BURROW_WALL_AHEAD_DAYS on the server sends them as the panel's `ahead`).
+ * Each day is a heading and its events: all-day ones first, then by start. An
+ * event over several days shows once, on its first day listed, with the day
+ * it runs through. A day is drawn only with its heading and at least one row,
+ * and a row only whole, so the card still never scrolls.
+ */
+export type AheadRow = { id: string; time: string; title: string };
+export type AheadDay = { day: string; rows: AheadRow[] };
+
+/** A day's heading with the rule above it, and one row, in CSS px (wall.css .wall-ahead-day, .wall-ahead-row). */
+export const TODAY_AHEAD_HEAD_PX = 50;
+export const TODAY_AHEAD_ROW_PX = 42;
+/** The empty day's line ("Nothing on today"), which todayCard does not count in usedPx. */
+export const TODAY_EMPTY_PX = 84;
+
+const AHEAD_HEAD = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+/** "Wed, Dec 3" for 2026-12-03. */
+export function aheadHead(day: string): string {
+  return AHEAD_HEAD.format(new Date(`${day}T12:00:00Z`));
+}
+
+export function aheadDays(events: readonly CalendarEvent[] | undefined, today: string): AheadDay[] {
+  const list = events ?? [];
+  const days = [...new Set(list.flatMap((event) => event.days))].filter((day) => day > today).sort();
+  const seen = new Set<string>();
+  return days.map((day) => {
+    const rows = list
+      .filter((event) => event.days.includes(day) && !event.days.includes(today) && !seen.has(event.id))
+      .sort((a, b) => Number(b.all_day) - Number(a.all_day) || (a.start ?? '').localeCompare(b.start ?? ''))
+      .map((event) => {
+        seen.add(event.id);
+        const last = event.days[event.days.length - 1]!;
+        const through = event.all_day && last > day ? ` (through ${aheadHead(last).split(',')[0]})` : '';
+        return { id: event.id, time: event.all_day ? 'All day' : event.start_label ?? '', title: event.title + through };
+      });
+    return { day, rows };
+  }).filter((entry) => entry.rows.length > 0);
+}
+
+/** The days and rows that fit in `room` px, in order; whatever does not fit whole is left off. */
+export function aheadFit(days: readonly AheadDay[], room: number): AheadDay[] {
+  const out: AheadDay[] = [];
+  let left = room;
+  for (const entry of days) {
+    if (left < TODAY_AHEAD_HEAD_PX + TODAY_AHEAD_ROW_PX) break;
+    const fits = Math.min(entry.rows.length, Math.floor((left - TODAY_AHEAD_HEAD_PX) / TODAY_AHEAD_ROW_PX));
+    out.push({ day: entry.day, rows: entry.rows.slice(0, fits) });
+    left -= TODAY_AHEAD_HEAD_PX + fits * TODAY_AHEAD_ROW_PX;
+    if (fits < entry.rows.length) break;
+  }
+  return out;
+}

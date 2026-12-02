@@ -12,6 +12,7 @@ import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from
 import { NoteSlip } from '../note/NoteSlip.tsx';
 import { DinnerLine } from '../dinner/DinnerLine.tsx';
 import { houseDay } from './header.ts';
+import type { WallDayFocus } from '../views/month.ts';
 import '../wall-places.css';
 
 /**
@@ -38,6 +39,7 @@ export function HomeBoard({
   onRing,
   onMemories,
   onNote,
+  onEvent,
   under = false,
   pat,
   places = wallPlacesOn(),
@@ -52,6 +54,8 @@ export function HomeBoard({
   onMemories?: (src: string) => void;
   /** Open the family's note board full screen (the note place). */
   onNote?: () => void;
+  /** A press on a Today event or a coming day: THE DAY at that day. */
+  onEvent?: (focus: WallDayFocus) => void;
   /** True while the memories viewer covers the board: it stays mounted, hidden and inert. */
   under?: boolean;
   pat: ReactNode;
@@ -66,7 +70,7 @@ export function HomeBoard({
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
-      <TodayCard calendar={blocks?.calendar} now={now} />
+      <TodayCard calendar={blocks?.calendar} now={now} onEvent={onEvent} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
