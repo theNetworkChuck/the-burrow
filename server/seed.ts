@@ -127,6 +127,19 @@ export function readBranding(configPath?: string): HouseBranding {
   };
 }
 
+/**
+ * The house's voice assistant as the screens name her (client/src/assistant.ts): BURROW_ASSISTANT_NAME as it reads
+ * inside a sentence ("Pat" unset), BURROW_ASSISTANT_WAKE, the phrase that wakes her ("Hey <name>" unset; "off" when
+ * only a tap does), and BURROW_ASSISTANT_AWAY, the line under her button while no voice service is connected
+ * (empty unset: the client keeps its own words). Stamped on the served document beside the house's time zone.
+ */
+export function readAssistant(): { name: string; wake: string; away: string } {
+  const name = process.env.BURROW_ASSISTANT_NAME?.trim() || 'Pat';
+  const wake = process.env.BURROW_ASSISTANT_WAKE?.trim() || `Hey ${name.replace(/^the\s+/i, '')}`;
+  const away = process.env.BURROW_ASSISTANT_AWAY?.trim() || '';
+  return { name, wake: wake.toLowerCase() === 'off' ? '' : wake, away };
+}
+
 export function initialCredentialsPath(dbPath = defaultDbPath()): string {
   return join(dirname(dbPath), 'initial-credentials.txt');
 }

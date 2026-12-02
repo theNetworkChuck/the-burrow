@@ -28,6 +28,7 @@
  */
 import type { CalendarVoiceAdd } from '../../../api.ts';
 import { UNDO_SECONDS } from './flow.ts';
+import { assistant } from '../../../assistant.ts';
 
 /** How long the card stays after its count ends, saying it is kept. */
 export const KEPT_MS = 1_500;
@@ -93,7 +94,7 @@ export function undoAnswered(state: VoiceUndo, answer: { state: string; words: s
 
 /** The card's top line, in words: never told by colour. */
 export function undoLabel(state: Exclude<VoiceUndo, { kind: 'none' }>): string {
-  if (state.kind !== 'answered') return 'Pat added it to the family calendar';
+  if (state.kind !== 'answered') return `${assistant().Name} added it to the family calendar`;
   if (state.result === 'undone') return 'Undone';
   return state.result === 'unsure' ? 'Not sure it was removed' : 'Still on the family calendar';
 }

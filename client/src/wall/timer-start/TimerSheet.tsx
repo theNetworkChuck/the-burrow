@@ -16,6 +16,7 @@
  * pictures inside them.
  */
 import type { ReactNode } from 'react';
+import { assistant } from '../../assistant.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import { NumberPad } from '../kit/NumberPad.tsx';
 import { problemWords, typedMinutes, type TimerSheetState, type TimerTap } from './flow.ts';
@@ -95,7 +96,11 @@ export function startWords(state: TimerSheetState): { go: boolean; line: string 
 /** The voice line under START: the timer by its name, as Pat knows it. */
 export function voiceLine(state: TimerSheetState): ReactNode {
   const name = nameWord(state.name);
-  return <>It rings out loud, and Pat knows it:<br />“Hey Pat, cancel the {name ? `${name.toLowerCase()} ` : ''}timer”</>;
+  const { name: who, Name: Who, wake } = assistant();
+  const timer = `${name ? `${name.toLowerCase()} ` : ''}timer`;
+  return wake
+    ? <>It rings out loud, and {who} knows it:<br />“{wake}, cancel the {timer}”</>
+    : <>It rings out loud. {Who} can cancel the {timer}.</>;
 }
 
 export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {

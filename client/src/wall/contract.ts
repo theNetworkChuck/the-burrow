@@ -4,6 +4,7 @@
  * pat owns her presence. Every lane carries this file word for word.
  */
 import type { api, MapDevice } from '../api.ts';
+import { assistant, assistantInvite } from '../assistant.ts';
 
 export const WALL_W = 1920;
 export const WALL_H = 1080;
@@ -28,7 +29,8 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
   { id: 'family', label: 'FAMILY', sub: 'tasks · verses' },
-  { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
+  // Her name and the line under it are the house's own (assistant.ts): "PAT", 'say "Hey Pat" or tap' when unset.
+  { id: 'pat', get label() { return assistant().title.toUpperCase(); }, get sub() { return assistantInvite(); } },
   { id: 'house', label: 'THE HOUSE', sub: 'the Map · lights · spells' },
 ] as const;
 

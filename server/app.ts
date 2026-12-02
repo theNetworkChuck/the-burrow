@@ -32,7 +32,7 @@ import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
 import { maySeeCardMedia } from './modules/scriptorium/index.ts';
-import { readBranding } from './seed.ts';
+import { readAssistant, readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
@@ -663,6 +663,17 @@ export function stampTheme(html: string, theme: string): string {
   );
 }
 
+/** The voice assistant's name, wake phrase and away line on the document's root (readAssistant), so the first paint says them. */
+function stampAssistant(html: string): string {
+  const { name, wake, away } = readAssistant();
+  const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return html.replace(/<html\b[^>]*>/i, (tag) =>
+    tag
+      .replace(/\sdata-assistant(?:-wake|-away)?="[^"]*"/gi, '')
+      .replace(/>$/, ` data-assistant="${attr(name)}" data-assistant-wake="${attr(wake)}"${away ? ` data-assistant-away="${attr(away)}"` : ''}>`),
+  );
+}
+
 export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
@@ -684,11 +695,11 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
   const body =
     rawHtml !== null
-      ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
+      ? stampAssistant(rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
           /\sdata-tz="[^"]*"/i.test(tag)
             ? tag.replace(/\sdata-tz="[^"]*"/i, ` data-tz="${houseTimeZone()}"`)
             : tag.replace(/>$/, ` data-tz="${houseTimeZone()}">`),
-        )
+        ))
       : readFileSync(target);
   return new Response(body, {
     headers: {

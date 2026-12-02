@@ -13,6 +13,7 @@
  * forgotten shortly after it closes.
  */
 import type { PatPhase } from '../contract.ts';
+import { assistant, assistantAway, assistantInvite } from '../../assistant.ts';
 
 export const PAT_TIMING = {
   /** tts_finished or idle → the card starts to close. Plus the .45 s fade, well inside ISC-56's 1.5 s. */
@@ -39,18 +40,18 @@ export const PAT_TIMING = {
 
 /** The plain lines, in words a child can read (ISC-45). */
 export const PAT_LINES = {
-  noHouse: "Pat can't reach the house right now. Try again in a little while.",
-  error: "Pat didn't catch that. Please try again.",
-  dropped: 'Pat stopped listening. Try again in a moment.',
-  notReady: "Pat isn't ready yet. Try again in a moment.",
-  muted: "Pat's microphone is off.",
+  get noHouse() { return `${assistant().Name} can't reach the house right now. Try again in a little while.`; },
+  get error() { return `${assistant().Name} didn't catch that. Please try again.`; },
+  get dropped() { return `${assistant().Name} stopped listening. Try again in a moment.`; },
+  get notReady() { return `${assistant().Name} isn't ready yet. Try again in a moment.`; },
+  get muted() { return `${assistant().Name}'s microphone is off.`; },
 } as const;
 
 /** The word on her card for each phase (ISC-51). */
 export const PAT_WORDS: Record<Exclude<PatPhase, 'idle'>, string> = {
   listening: 'Listening',
   thinking: 'Thinking',
-  speaking: 'Pat',
+  get speaking() { return assistant().title; },
   message: 'Sorry',
 };
 
@@ -441,12 +442,12 @@ export function patNextDeadline(state: PatState): number | null {
 
 /** The small line under PAT on her button, in words (ISC-59, ISC-98). */
 export function patButtonLine(state: PatState): string {
-  if (!state.wanted) return 'lives on the kitchen wall';
+  if (!state.wanted) return assistantAway();
   if (inTurn(state)) return 'tap to stop';
   if (state.link !== 'open') return "can't hear right now";
   if (state.muted) return 'microphone is off';
   if (state.haConnected === false) return "can't reach the house";
-  return 'say "Hey Pat" or tap';
+  return assistantInvite();
 }
 
 /** Which look her button wears, so a state is told by a word and a mark, never colour alone. */

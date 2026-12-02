@@ -30,6 +30,7 @@ import {
   PAT_WORDS,
   type PatState,
 } from './machine.ts';
+import { assistant } from '../../assistant.ts';
 import '../wall-pat.css';
 
 interface PatContextValue {
@@ -180,6 +181,7 @@ export function PatButton() {
 export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => void }) {
   const status = patButtonStatus(state);
   const line = patButtonLine(state);
+  const { title } = assistant();
   return (
     <button
       type="button"
@@ -187,7 +189,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
       data-pat="button"
       data-pat-status={status}
       aria-pressed={patActive(state)}
-      aria-label={`Pat: ${line}`}
+      aria-label={`${title}: ${line}`}
       onClick={onTap}
     >
       <span className="wall-pat-orb" aria-hidden="true">
@@ -195,7 +197,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
         <i className="wall-pat-orb-mark" />
       </span>
       <span className="wall-pat-door-words">
-        <b>PAT</b>
+        <b>{title.toUpperCase()}</b>
         <span>{line}</span>
       </span>
     </button>
@@ -264,7 +266,7 @@ export function PatLayerView({ state, onStop }: { state: PatState; onStop?: () =
             className="wall-pat-stop"
             data-pat="stop"
             data-no-press=""
-            aria-label={phase === 'message' ? 'Put this away' : 'Stop Pat'}
+            aria-label={phase === 'message' ? 'Put this away' : `Stop ${assistant().name}`}
             onClick={onStop}
           />
         ) : null}

@@ -32,6 +32,7 @@
 import { HOUSE_TZ, houseClock } from '../home/header.ts';
 import { parseFeedFrame, PAT_TIMING } from '../pat/machine.ts';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
+import { assistant } from '../../assistant.ts';
 
 /**
  * How long an alarm nobody stops rings before it stops by itself: Alex's
@@ -293,7 +294,8 @@ const HINT_NAME_MAX = 24;
 export function timerHint(timers: readonly WallTimer[]): string {
   const named = timers.find((t) => t.name && t.name.length <= HINT_NAME_MAX);
   const which = named ? `the ${named.name.toLowerCase()} timer` : 'the timer';
-  return `Say “Hey Pat, cancel ${which}” or “add five minutes to ${which}”`;
+  const { name, wake } = assistant();
+  return wake ? `Say “${wake}, cancel ${which}” or “add five minutes to ${which}”` : `Ask ${name} to cancel ${which}, or to add five minutes to it`;
 }
 
 const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: HOUSE_TZ, weekday: 'short', day: 'numeric', month: 'short' });

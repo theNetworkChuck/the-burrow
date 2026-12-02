@@ -8,6 +8,7 @@
  * Nothing here counts a timer down: the house counts it, and the wall hears it
  * on the voice service's feed like any spoken timer (ISC-128).
  */
+import { askAssistant } from '../../assistant.ts';
 import { TIMER_LENGTHS, TIMER_NAME_CHOICES, TYPED_MAX_MINUTES } from './presets.ts';
 
 export type TimerProblem = 'not_set_up' | 'house' | 'too_many' | 'away' | 'failed';
@@ -88,10 +89,10 @@ export function problemOf(status: number | null, reason: unknown): TimerProblem 
 /** A refusal in words, so a tap that did nothing never looks like a broken button. Every line names the voice road too. */
 export function problemWords(problem: TimerProblem): string {
   switch (problem) {
-    case 'not_set_up': return 'Timers by touch are not set up yet. Say “Hey Pat, set a timer”.';
-    case 'away': return 'Timers by touch work at home only. Say “Hey Pat, set a timer”.';
+    case 'not_set_up': return `Timers by touch are not set up yet. ${askAssistant('set a timer', 'set a timer')}.`;
+    case 'away': return `Timers by touch work at home only. ${askAssistant('set a timer', 'set a timer')}.`;
     case 'too_many': return 'That is a lot of timers at once. Wait a moment and try again.';
-    case 'house': return 'The house did not start it. Try again, or say “Hey Pat, set a timer”.';
-    case 'failed': return 'That did not go through. Try again, or say “Hey Pat, set a timer”.';
+    case 'house': return `The house did not start it. Try again, or ${askAssistant('set a timer', 'set a timer', false)}.`;
+    case 'failed': return `That did not go through. Try again, or ${askAssistant('set a timer', 'set a timer', false)}.`;
   }
 }
