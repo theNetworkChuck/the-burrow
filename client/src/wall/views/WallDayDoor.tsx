@@ -8,7 +8,7 @@
  * at this month; the shell's idle return and Zone Mode's hold work on it as on
  * every door, because it lives inside the `day` view.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WallPanel } from '../contract.ts';
 import { buildMonth, moveMonth, startMonthClock, thisMonthCursor, type MonthCursor } from './month.ts';
 import { WallDay } from './WallDay.tsx';
@@ -16,6 +16,8 @@ import { useWallMonth, WallMonth, WallMonthNav } from './WallMonth.tsx';
 import { WallViewBar } from './WallViewBar.tsx';
 import { READY as WEEK_READY, WallWeek, WallWeekNav } from './week/WallWeek.tsx';
 import { AddEventButton, READY as ADD_READY, WallAddEvent } from './add-event/WallAddEvent.tsx';
+import { weekStore } from './week/state.ts';
+import { useSwipe } from '../kit/swipe.ts';
 import '../wall-month.css';
 
 export const WALL_DAY_PAGES = [
@@ -62,6 +64,12 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
   const monthNav = <WallMonthNav model={model} onMove={(delta) => setPaged((at) => moveMonth(at ?? cursor, delta))} onThisMonth={() => setPaged(null)} />;
   // The Add event control (lane H), in the bar on the Week and Month pages once its lane is on.
   // Once lane H's server answers (the wall's Google account is set up, so the panel carries `adds`); dormant without it.
+  // A sideways swipe pages the month or the week, as the bar's arrows do. A swipe that
+  // starts on an open day's card is left to the card (its scrim closes it on a tap).
+  const monthBody = useRef<HTMLDivElement>(null);
+  const weekBody = useRef<HTMLDivElement>(null);
+  useSwipe(monthBody, (way) => setPaged((at) => moveMonth(at ?? cursor, way)), { on: page === 'month', skip: (target) => target.closest('[data-month-layer]') !== null });
+  useSwipe(weekBody, (way) => weekStore.set({ offset: weekStore.get().offset + way }), { on: page === 'week' });
   const addEvent = ADD_READY && panel.blocks.calendar?.adds ? <AddEventButton onOpen={() => setPage('add')} /> : null;
   return (
     <>
@@ -77,14 +85,14 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
             : monthNav)
           : page === 'week' ? <>{addEvent}<WallWeekNav /></> : null}
       />
-      <div className="wall-view-body wall-month-body" hidden={page !== 'month'}>
+      <div ref={monthBody} className="wall-view-body wall-month-body" hidden={page !== 'month'}>
         <WallMonth model={model} data={month.data} kept={month.kept} failed={month.failed} now={now} visible={page === 'month'} weather={panel.blocks.map?.weather} />
       </div>
       <div className="wall-view-body" hidden={page !== 'today'}>
         <WallDay panel={panel} onMemories={onMemories} />
       </div>
       {WEEK_READY ? (
-        <div className="wall-view-body" hidden={page !== 'week'}>
+        <div ref={weekBody} className="wall-view-body" hidden={page !== 'week'}>
           <WallWeek panel={panel} now={now} visible={page === 'week'} />
         </div>
       ) : null}
