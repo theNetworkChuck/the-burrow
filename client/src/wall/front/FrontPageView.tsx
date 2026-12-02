@@ -267,7 +267,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               {today?.high || today?.low ? <div className="wall-front-s">{[today.high ? `High ${today.high}` : null, today.low ? `Low ${today.low}` : null].filter(Boolean).join(' · ')}</div> : null}
             </div>
           )}
-          <Masthead kit={kit} />
+          <Masthead kit={kit} title={panel?.branding?.dailyTitle} />
           <div className="wall-front-ear" data-front-ear="clock">
             <div className="wall-front-k">{edition}</div>
             <div className="wall-front-tm">{clock.time}</div>
