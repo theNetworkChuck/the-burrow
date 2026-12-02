@@ -317,6 +317,13 @@
 .tasks-wall-hosted .tasks-tap.btn { align-items: center; font-size: 22px; }
 /* The PIN pad's way back, opened from a girl's ring on the wall. */
 .tasks-wall-hosted .tasks-pin > .btn:last-child { font-size: 22px; }
+/* On the wall the overlays (the PIN pad, her open list) are absolute, not fixed. iPad Safari
+   painted a fixed overlay whose containing block came from the view's `contain: layout`, under
+   the scaled stage, at a different place than it hit-tested, so a press on a drawn PIN key landed
+   beside it. While an overlay is up its pane drops its own positioning, so the overlay still
+   covers the whole FAMILY door, bar included, as the fixed one did. */
+.tasks-wall-hosted .tasks-overlay { position: absolute; }
+.wall-family:has(.tasks-overlay) .wall-family-tasks { position: static; }
 
 /* ISC-2 behind FAMILY: nothing scrolls. A girl's card shows the whole rows
    that fit and counts the rest on its face button ("+12 more · tap my face");
