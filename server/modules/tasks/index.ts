@@ -12,7 +12,7 @@ import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
 import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
-import { openWall, setPin, wallActor } from './pin.ts';
+import { openWall, pinPerson, setPin, wallActor } from './pin.ts';
 import { readAloud } from './prefs.ts';
 import { narrateTask, taskAudio } from './voice.ts';
 import { exportTasks, restoreTasks } from './restore.ts';
@@ -341,7 +341,8 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     return json(board(ctx.db));
   if (ctx.method === 'POST' && ctx.subPath === '/open') {
     const b = objectBody(await ctx.body());
-    const opened = await openWall(ctx.db, person(ctx.db, b.user_id), b.pin);
+    // pinPerson: one of the family, or a guest when BURROW_WALL_GUEST_PIN is on (her PIN opens her calendar add only).
+    const opened = await openWall(ctx.db, pinPerson(ctx.db, b.user_id), b.pin);
     audit(ctx.db, { kind: 'anon', scopes: [] }, 'tasks.wall.open', String(b.user_id), { state: opened.state });
     return json(opened);
   }
@@ -410,7 +411,8 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   const known = ctx.subPath === '/list' || ctx.subPath === '/touch' || ctx.subPath === '/close' || routes.some(r => r.method === ctx.method && matchPath(r.path, ctx.subPath));
   if (!known)
     return null;
-  let wall = wallActor(ctx.db, ctx.req);
+  // A guest's session reaches only its keepalive and close here.
+  let wall = wallActor(ctx.db, ctx.req, { guest: ctx.subPath === '/touch' || ctx.subPath === '/close' });
   if (ctx.method === 'GET' && ctx.subPath === '/list')
     return json({ ...todayPayload(ctx.db, wall.user), parent: wall.parent, ...shopCount(ctx.db, wall.user) });
   if (ctx.method === 'POST' && ctx.subPath === '/touch') {

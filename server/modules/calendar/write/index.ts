@@ -8,7 +8,8 @@
  *
  *   - `POST /api/panel/m/calendar/wall/events`, the wall's add: only inside
  *     `BURROW_WALL_NETS` (404 outside it or when it is unset), then a family
- *     PIN's open wall session (Tasks' `wallActor`; a guest is refused there);
+ *     PIN's open wall session (Tasks' `wallActor`; a guest is refused there unless
+ *     BURROW_WALL_GUEST_PIN is on, and then only for this add);
  *   - `GET /wall`, `POST /wall/switch`, `POST /wall/check` under
  *     `/api/m/calendar`, for a parent. `admin: true` also admits a parent's
  *     bound agent holding `calendar:keeper` (`keeperByProxy`, rule of
@@ -23,7 +24,7 @@ import { audit } from '../../../audit.ts';
 import type { DB } from '../../../db.ts';
 import { HttpError, badRequest, json, matchPath, notFound } from '../../../lib/http.ts';
 import type { Ctx, PanelApiCtx, Route, ViewCtx } from '../../../module.ts';
-import { wallActor } from '../../tasks/pin.ts';
+import { guestPins, wallActor } from '../../tasks/pin.ts';
 import { syncWindow } from '../sync.ts';
 import { dayOf, tz } from '../time.ts';
 import type { CalendarVoiceAdd, CalendarWallAdds, CalendarWallState, WallMonthEvent } from '../types.ts';
@@ -137,8 +138,18 @@ function wallPeople(db: DB): WallPerson[] {
       "SELECT id, name, role FROM users WHERE role <> 'guest' AND disabled_at IS NULL ORDER BY sort, name",
     )
     .all();
-  return namePeople(db, family, '')
+  const people = namePeople(db, family, '')
     .map(({ id, name, role }) => ({ id, name, initial: Array.from(name)[0]?.toUpperCase() ?? '?', parent: role === 'admin' }));
+  if (!guestPins() || !hasTasks(db)) return people;
+  // A guest who holds a wall PIN (BURROW_WALL_GUEST_PIN) is offered too, as "Guest": her name never reaches the wall.
+  // guests: returns no other person's name: ids only, shown on the wall as Guest
+  const pinned = db.query<{ id: string }, []>(
+    "SELECT id FROM users WHERE role = 'guest' AND disabled_at IS NULL AND id IN (SELECT user_id FROM tasks_pins) ORDER BY sort, id",
+  ).all();
+  return [...people, ...pinned.map(({ id }, index) => {
+    const name = pinned.length > 1 ? `Guest ${index + 1}` : 'Guest';
+    return { id, name, initial: 'G', parent: false };
+  })];
 }
 
 /** Events the wall added and proved its own, from today to the mirror's far edge: what the wall may change or remove. */
@@ -171,7 +182,8 @@ export async function writePanelApi(ctx: PanelApiCtx): Promise<Response | null> 
     return json(answer.body, { status: answer.status });
   }
   if (!hasTasks(ctx.db)) throw new HttpError(409, 'adding needs the family PINs', 'conflict');
-  const wall = wallActor(ctx.db, ctx.req);
+  // A guest's PIN session adds an event and nothing else: never a change or a removal.
+  const wall = wallActor(ctx.db, ctx.req, { guest: ctx.method === 'POST' });
   if (wall.actor.kind !== 'user') throw notFound('no such panel route');
   const editor = { actor: wall.actor, userId: wall.actor.user.id, parent: wall.parent };
   const params = matchPath(write!.path, ctx.subPath)!;
