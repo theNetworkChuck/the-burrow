@@ -9,7 +9,7 @@ import { READONLY_SCOPE, TOKEN_URL, WRITE_SCOPES, assertReadOnlyScope } from '..
 import { tick } from '../server/modules/calendar/sync.ts';
 import { wallIdFor } from '../server/modules/calendar/write/ids.ts';
 import {
-  WALL_SCOPE, WallRefusal, assertWallScope, deleteWallEvent, getWallEvent, ownedByWall, patchWallEvent, wallToken, writerStatus, wrongAccount,
+  WALL_SCOPE, WallRefusal, assertWallScope, deleteWallEvent, getWallEvent, ownedByWall, patchWallEvent, wallRoles, wallToken, writerStatus, wrongAccount,
 } from '../server/modules/calendar/write/writer.ts';
 import { EVENTS, PROOF, WALL_ACCOUNT, WORK_ACCOUNT, cleanupWall, configureWall, picnic, removeWallDir, wallHouse } from './fixtures/calendar-wall.ts';
 
@@ -68,6 +68,26 @@ describe('the access proof (plan v3 section 3, with the lead\'s correction)', ()
       await wallToken(h.app.db).catch(() => undefined);
       expect(writerStatus(h.app.db), role).toMatchObject({ state, role: state === 'ready' ? role : null });
       cleanupWall();
+    }
+  });
+
+  test('BURROW_CAL_WALL_ALLOW_OWNER=1 lets an owner role pass; other roles are still refused', async () => {
+    expect(wallRoles({})).not.toContain('owner');
+    expect(wallRoles({ BURROW_CAL_WALL_ALLOW_OWNER: '1' })).toContain('owner');
+    expect(wallRoles({ BURROW_CAL_WALL_ALLOW_OWNER: 'yes' })).not.toContain('owner');
+    const saved = process.env.BURROW_CAL_WALL_ALLOW_OWNER;
+    process.env.BURROW_CAL_WALL_ALLOW_OWNER = '1';
+    try {
+      for (const [role, state] of [['owner', 'ready'], ['writer', 'ready'], ['reader', 'refused']] as const) {
+        const h = wallHouse();
+        configureWall();
+        h.google.role = role;
+        await wallToken(h.app.db).catch(() => undefined);
+        expect(writerStatus(h.app.db), role).toMatchObject({ state, role: state === 'ready' ? role : null });
+        cleanupWall();
+      }
+    } finally {
+      if (saved === undefined) delete process.env.BURROW_CAL_WALL_ALLOW_OWNER; else process.env.BURROW_CAL_WALL_ALLOW_OWNER = saved;
     }
   });
 

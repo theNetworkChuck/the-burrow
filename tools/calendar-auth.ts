@@ -43,7 +43,7 @@ import {
   TOKEN_URL,
   assertReadOnlyScope,
 } from '../server/modules/calendar/google.ts';
-import { WALL_ROLES, WALL_SCOPE, assertWallScope } from '../server/modules/calendar/write/writer.ts';
+import { WALL_SCOPE, assertWallScope, wallRoles } from '../server/modules/calendar/write/writer.ts';
 
 export const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const CALENDAR_LIST_URL = `${CALENDAR_API}/users/me/calendarList?maxResults=250&minAccessRole=reader`;
@@ -417,7 +417,7 @@ async function finishWall(args: Args, io: MintIo, body: unknown): Promise<void> 
     const proof = await io.fetch(accessProofUrl(args.calendar!), { headers: { authorization: `Bearer ${minted.accessToken}` } });
     const answer = (await proof.json().catch(() => ({}))) as { accessRole?: unknown };
     role = proof.ok ? answer.accessRole : undefined;
-    if (typeof role !== 'string' || !WALL_ROLES.includes(role)) {
+    if (typeof role !== 'string' || !wallRoles().includes(role)) {
       throw new Error(proof.ok
         ? `the account's role on that calendar is ${typeof role === 'string' ? role : 'unknown'}; share it with "Make changes (see private events as free/busy)", never one that manages sharing`
         : `Google refused this account on that calendar (${proof.status}); check the share and the calendar id`);

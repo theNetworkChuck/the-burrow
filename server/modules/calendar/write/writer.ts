@@ -31,8 +31,21 @@ import { isWallId, wallSourceUrl } from './ids.ts';
 
 /** The one permission the wall's key may hold: "View and edit events on all your calendars". */
 export const WALL_SCOPE = WRITE_SCOPES[1]!;
-/** Roles that can write and cannot manage sharing (Google's ACL page). `owner` is refused. */
+/** Roles that can write and cannot manage sharing (Google's ACL page). `owner` is refused unless allowed (wallRoles). */
 export const WALL_ROLES: readonly string[] = ['writerWithoutPrivateAccess', 'writer'];
+
+/**
+ * The roles the wall's key is allowed to hold on the family calendar. Some
+ * calendars cannot be shared with the wall's account as a plain writer: every
+ * member of a Google family group owns the family group's calendar. With
+ * BURROW_CAL_WALL_ALLOW_OWNER=1 a house accepts `owner` as well. The wall's key
+ * still holds only the calendar.events scope, which cannot change sharing, so
+ * the server cannot use the extra rights; anyone signed in to that Google
+ * account in a browser still can.
+ */
+export function wallRoles(env: Record<string, string | undefined> = process.env): readonly string[] {
+  return env.BURROW_CAL_WALL_ALLOW_OWNER?.trim() === '1' ? [...WALL_ROLES, 'owner'] : WALL_ROLES;
+}
 export const WRITER_TIMEOUT_MS = 6_000;
 let timeoutMs = WRITER_TIMEOUT_MS;
 
@@ -190,7 +203,7 @@ async function proveAccess(db: DB, token: string): Promise<string> {
   const reply = await send(db, 'GET', wallDestination(db).proof, { headers: { authorization: `Bearer ${token}` } });
   if (reply.status === 200) {
     const role = reply.body.accessRole;
-    if (typeof role === 'string' && WALL_ROLES.includes(role)) return role;
+    if (typeof role === 'string' && wallRoles().includes(role)) return role;
     throw new WallRefusal('refused', `the wall account's role on the family calendar is ${typeof role === 'string' ? role : 'unknown'}; share it with "Make changes", never "Make changes and manage sharing"`);
   }
   if (busy(reply.status, reply.body)) throw new WallRefusal('busy', 'Google is busy; try again in a minute');
